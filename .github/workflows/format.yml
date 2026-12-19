@@ -1,0 +1,30 @@
+name: Format code
+
+# Manual one-shot: formats the Dart code and commits the result to the branch it is run on.
+# Needed because the CI format check is mandatory and the code was authored without a Dart SDK.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: dart format .
+      - name: Commit if changed
+        run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git commit -am "style: dart format"
+            git push
+          else
+            echo "Already formatted."
+          fi

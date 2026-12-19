@@ -1,0 +1,12 @@
+.dart_tool/
+build/
+.flutter-plugins*
+.packages
+pubspec.lock.bak
+android/
+*.jks
+*.keystore
+key.properties
+local.properties
+.idea/
+.vscode/

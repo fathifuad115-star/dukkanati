@@ -1,0 +1,43 @@
+name: dukkanati
+description: DUKKANATI | دُكّانتي — Arabic-first shop ledger, inventory and sales app on the existing Supabase project.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.12.0 <4.0.0'
+
+# VERIFY IN CI: versions below were copied from the legacy RASEED pubspec (which the
+# legacy CI built). They were NOT re-verified against pub.dev in this authoring session.
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  supabase_flutter: ^2.18.5
+  sqflite: ^2.4.7
+  path: ^1.9.1
+  uuid: ^4.7.0
+  image_picker: ^1.2.4
+  crypto: ^3.0.8
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brand/app_icon_1024.png
+    - assets/fonts/DejaVuSans.ttf
+    - assets/fonts/DejaVuSans-Bold.ttf
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/brand/app_icon_1024.png
+  min_sdk_android: 21

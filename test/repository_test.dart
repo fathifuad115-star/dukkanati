@@ -1,0 +1,140 @@
+import 'package:dukkanati/data/ports.dart';
+import 'package:dukkanati/data/repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes.dart';
+
+void main() {
+  late InMemoryLocal local;
+  late FakeRemote remote;
+  late LedgerRepository repo;
+
+  setUp(() {
+    local = InMemoryLocal();
+    remote = FakeRemote();
+    repo = LedgerRepository(local, remote);
+  });
+
+  test('successful flush sends in order and empties the outbox', () async {
+    await repo.enqueue([entry('1', 'g1', 'create_customer_sale'), entry('2', 'g1', 'insert_transaction')]);
+    final res = await repo.flush('u1');
+    expect(res.synced, 2);
+    expect(remote.executed, ['create_customer_sale', 'insert_transaction']);
+    expect(await repo.outbox('u1'), isEmpty);
+  });
+
+  test('network failure keeps operations pending (never marks them synced)', () async {
+    remote.failWith = (_, __) => Exception('SocketException: Failed host lookup');
+    await repo.enqueue([entry('1', 'g1', 'create_customer_sale')]);
+    final res = await repo.flush('u1');
+    expect(res.offline, isTrue);
+    final left = await repo.outbox('u1');
+    expect(left.single.status, OutboxStatus.pending);
+  });
+
+  test('permanent failure marks failed and blocks the same group, other groups continue', () async {
+    remote.failWith = (op, p) => p['id'] == '1' ? Exception('Insufficient stock for Milk') : null;
+    await repo.enqueue([entry('1', 'g1', 'create_customer_sale'), entry('2', 'g1', 'insert_transaction'), entry('3', 'g2', 'insert_transaction')]);
+    final res = await repo.flush('u1');
+    expect(res.synced, 1);
+    final left = await repo.outbox('u1');
+    expect(left.map((e) => e.id), ['1', '2']);
+    expect(left[0].status, OutboxStatus.failed);
+    expect(left[0].lastError, contains('Milk'));
+    expect(left[1].status, OutboxStatus.blocked);
+    expect(remote.executed, ['insert_transaction']); // only g2's op was sent
+  });
+
+  test('interactive group rejected by server is discarded and reported', () async {
+    remote.failWith = (_, __) => Exception('Insufficient stock for Milk');
+    await repo.enqueue([entry('1', 'g1', 'create_customer_sale'), entry('2', 'g1', 'insert_transaction')]);
+    final res = await repo.flush('u1', interactiveGroup: 'g1');
+    expect(res.rejectedMessage, contains('Milk'));
+    expect(await repo.outbox('u1'), isEmpty);
+  });
+
+  test('retry re-queues failed and blocked members; next flush succeeds', () async {
+    remote.failWith = (_, p) => p['id'] == '1' ? Exception('Product not found') : null;
+    await repo.enqueue([entry('1', 'g1', 'create_customer_sale'), entry('2', 'g1', 'insert_transaction')]);
+    await repo.flush('u1');
+    remote.failWith = null;
+    await repo.retry('u1', '1');
+    expect((await repo.outbox('u1')).every((e) => e.status == OutboxStatus.pending), isTrue);
+    final res = await repo.flush('u1');
+    expect(res.synced, 2);
+    expect(await repo.outbox('u1'), isEmpty);
+  });
+
+  test('duplicate enqueue of the same operation id is ignored (idempotency key)', () async {
+    await repo.enqueue([entry('1', 'g1', 'insert_transaction')]);
+    await repo.enqueue([entry('1', 'g1', 'insert_transaction')]);
+    expect((await repo.outbox('u1')).length, 1);
+  });
+
+  test('outbox is scoped per owner', () async {
+    await repo.enqueue([entry('1', 'g1', 'insert_transaction', owner: 'u1'), entry('2', 'g2', 'insert_transaction', owner: 'u2')]);
+    expect((await repo.outbox('u1')).single.id, '1');
+    await repo.flush('u1');
+    expect((await repo.outbox('u2')).length, 1);
+  });
+
+  test('interactive group already PARTLY sent is kept as failed, never reported as unsaved', () async {
+    // sale (id 1) reaches the server; the payment (id 2) is then refused.
+    remote.failWith = (_, p) => p['id'] == '2' ? Exception('Debt amount must be positive') : null;
+    await repo.enqueue([entry('1', 'g1', 'create_customer_sale'), entry('2', 'g1', 'insert_transaction')]);
+    final res = await repo.flush('u1', interactiveGroup: 'g1');
+    expect(res.rejectedMessage, isNull);
+    expect(res.synced, 1);
+    final left = await repo.outbox('u1');
+    expect(left.single.id, '2');
+    expect(left.single.status, OutboxStatus.failed);
+  });
+
+  test('discarding a partially sent group removes only the unsent remainder', () async {
+    remote.failWith = (_, p) => p['id'] == '2' ? Exception('Debt amount must be positive') : null;
+    await repo.enqueue([entry('1', 'g1', 'create_customer_sale'), entry('2', 'g1', 'insert_transaction')]);
+    await repo.flush('u1', interactiveGroup: 'g1');
+
+    await repo.discardGroup('u1', 'g1');
+
+    expect(remote.executed, ['create_customer_sale']);
+    expect(await repo.outbox('u1'), isEmpty);
+  });
+
+  test('concurrent flush calls never send the same operation twice', () async {
+    await repo.enqueue([entry('1', 'g1', 'insert_transaction'), entry('2', 'g2', 'insert_transaction')]);
+    final results = await Future.wait([repo.flush('u1'), repo.flush('u1')]);
+    expect(remote.executed.length, 2);
+    expect(results.fold<int>(0, (a, r) => a + r.synced), 2);
+  });
+
+  test('an operation queued while another flush runs is still sent', () async {
+    await repo.enqueue([entry('1', 'g1', 'insert_transaction')]);
+    final first = repo.flush('u1');
+    await repo.enqueue([entry('2', 'g2', 'insert_transaction')]);
+    final second = repo.flush('u1', interactiveGroup: 'g2');
+    await Future.wait([first, second]);
+    expect(await repo.outbox('u1'), isEmpty);
+  });
+
+  test('auth expiry keeps everything queued', () async {
+    remote.failWith = (_, __) => Exception('JWT expired');
+    await repo.enqueue([entry('1', 'g1', 'create_customer_sale')]);
+    final res = await repo.flush('u1');
+    expect(res.authExpired, isTrue);
+    expect((await repo.outbox('u1')).single.status, OutboxStatus.pending);
+  });
+
+  test('refresh caches the snapshot for offline reads', () async {
+    remote.tables = {
+      'customers': [
+        {'id': 'c1', 'name': 'سلمى', 'opening_balance': 5, 'deleted': false},
+      ],
+    };
+    await repo.refresh('u1');
+    final cached = await repo.loadCached('u1');
+    expect(cached?.customers.single.name, 'سلمى');
+    expect(cached?.syncedAt, isNotNull);
+    expect(await repo.loadCached('other-user'), isNull);
+  });
+}
