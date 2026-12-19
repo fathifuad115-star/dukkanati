@@ -124,17 +124,17 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                   children: [
                                     Text(
                                       x.name,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleMedium,
                                     ),
                                     if (x.phone != null)
                                       Text(
                                         x.phone!,
                                         textDirection: TextDirection.ltr,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
                                       ),
                                   ],
                                 ),

@@ -340,9 +340,9 @@ class _PosScreenState extends State<PosScreen> {
                                   Text(p.name),
                                   Text(
                                     'متوفر ${formatQty(p.qty)} ${p.unit}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
                                   ),
                                 ],
                               ),

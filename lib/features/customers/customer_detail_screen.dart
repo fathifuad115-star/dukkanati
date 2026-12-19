@@ -62,7 +62,9 @@ class CustomerDetailScreen extends StatelessWidget {
                 final ok = await confirm(
                   context,
                   customer.archived ? 'استعادة الزبون؟' : 'أرشفة الزبون؟',
-                  customer.archived ? 'سيظهر الزبون في القوائم من جديد.' : 'تبقى كل حركاته محفوظة، لكن لن يظهر في القوائم ولا يمكن البيع له.',
+                  customer.archived
+                      ? 'سيظهر الزبون في القوائم من جديد.'
+                      : 'تبقى كل حركاته محفوظة، لكن لن يظهر في القوائم ولا يمكن البيع له.',
                 );
                 if (ok && context.mounted)
                   await runAction(
@@ -580,8 +582,9 @@ class _Mini extends StatelessWidget {
       Text(
         value,
         textDirection: TextDirection.ltr,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(fontWeight: FontWeight.w600),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
     ],
   );

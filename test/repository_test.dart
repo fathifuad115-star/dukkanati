@@ -39,23 +39,26 @@ void main() {
     },
   );
 
-  test('permanent failure marks failed and blocks the same group, other groups continue', () async {
-    remote.failWith = (op, p) =>
-        p['id'] == '1' ? Exception('Insufficient stock for Milk') : null;
-    await repo.enqueue([
-      entry('1', 'g1', 'create_customer_sale'),
-      entry('2', 'g1', 'insert_transaction'),
-      entry('3', 'g2', 'insert_transaction'),
-    ]);
-    final res = await repo.flush('u1');
-    expect(res.synced, 1);
-    final left = await repo.outbox('u1');
-    expect(left.map((e) => e.id), ['1', '2']);
-    expect(left[0].status, OutboxStatus.failed);
-    expect(left[0].lastError, contains('Milk'));
-    expect(left[1].status, OutboxStatus.blocked);
-    expect(remote.executed, ['insert_transaction']); // only g2's op was sent
-  });
+  test(
+    'permanent failure marks failed and blocks the same group, other groups continue',
+    () async {
+      remote.failWith = (op, p) =>
+          p['id'] == '1' ? Exception('Insufficient stock for Milk') : null;
+      await repo.enqueue([
+        entry('1', 'g1', 'create_customer_sale'),
+        entry('2', 'g1', 'insert_transaction'),
+        entry('3', 'g2', 'insert_transaction'),
+      ]);
+      final res = await repo.flush('u1');
+      expect(res.synced, 1);
+      final left = await repo.outbox('u1');
+      expect(left.map((e) => e.id), ['1', '2']);
+      expect(left[0].status, OutboxStatus.failed);
+      expect(left[0].lastError, contains('Milk'));
+      expect(left[1].status, OutboxStatus.blocked);
+      expect(remote.executed, ['insert_transaction']); // only g2's op was sent
+    },
+  );
 
   test(
     'interactive group rejected by server is discarded and reported',
@@ -84,8 +87,9 @@ void main() {
       remote.failWith = null;
       await repo.retry('u1', '1');
       expect(
-        (await repo.outbox('u1'))
-            .every((e) => e.status == OutboxStatus.pending),
+        (await repo.outbox(
+          'u1',
+        )).every((e) => e.status == OutboxStatus.pending),
         isTrue,
       );
       final res = await repo.flush('u1');
@@ -113,21 +117,24 @@ void main() {
     expect((await repo.outbox('u2')).length, 1);
   });
 
-  test('interactive group already PARTLY sent is kept as failed, never reported as unsaved', () async {
-    // sale (id 1) reaches the server; the payment (id 2) is then refused.
-    remote.failWith = (_, p) =>
-        p['id'] == '2' ? Exception('Debt amount must be positive') : null;
-    await repo.enqueue([
-      entry('1', 'g1', 'create_customer_sale'),
-      entry('2', 'g1', 'insert_transaction'),
-    ]);
-    final res = await repo.flush('u1', interactiveGroup: 'g1');
-    expect(res.rejectedMessage, isNull);
-    expect(res.synced, 1);
-    final left = await repo.outbox('u1');
-    expect(left.single.id, '2');
-    expect(left.single.status, OutboxStatus.failed);
-  });
+  test(
+    'interactive group already PARTLY sent is kept as failed, never reported as unsaved',
+    () async {
+      // sale (id 1) reaches the server; the payment (id 2) is then refused.
+      remote.failWith = (_, p) =>
+          p['id'] == '2' ? Exception('Debt amount must be positive') : null;
+      await repo.enqueue([
+        entry('1', 'g1', 'create_customer_sale'),
+        entry('2', 'g1', 'insert_transaction'),
+      ]);
+      final res = await repo.flush('u1', interactiveGroup: 'g1');
+      expect(res.rejectedMessage, isNull);
+      expect(res.synced, 1);
+      final left = await repo.outbox('u1');
+      expect(left.single.id, '2');
+      expect(left.single.status, OutboxStatus.failed);
+    },
+  );
 
   test(
     'discarding a partially sent group removes only the unsent remainder',

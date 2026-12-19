@@ -25,9 +25,9 @@ class MoreScreen extends StatelessWidget {
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle),
       trailing: trailing ?? const Icon(Icons.chevron_left),
-      onTap: () =>
-          Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => page)),
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => page)),
     );
     return Scaffold(
       appBar: AppBar(title: const Text('المزيد')),
