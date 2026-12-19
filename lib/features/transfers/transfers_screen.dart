@@ -6,7 +6,6 @@ import '../../core/money.dart';
 import '../../core/theme.dart';
 import '../../core/ui_actions.dart';
 import '../../core/widgets.dart';
-import '../../domain/models.dart';
 
 class TransfersScreen extends StatelessWidget {
   const TransfersScreen({super.key});
