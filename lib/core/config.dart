@@ -19,10 +19,14 @@ abstract final class Config {
 
   /// ASSUMPTIONS (not stored in the database): currency symbol and the country
   /// calling code used to turn local numbers (0xx...) into WhatsApp numbers.
-  static const currencySymbol =
-      String.fromEnvironment('CURRENCY_SYMBOL', defaultValue: '₪');
-  static const defaultCountryCode =
-      String.fromEnvironment('COUNTRY_CODE', defaultValue: '970');
+  static const currencySymbol = String.fromEnvironment(
+    'CURRENCY_SYMBOL',
+    defaultValue: '₪',
+  );
+  static const defaultCountryCode = String.fromEnvironment(
+    'COUNTRY_CODE',
+    defaultValue: '970',
+  );
 
   static const appNameAr = 'دُكّانتي';
   static const taglineAr = 'كل تفاصيل تجارتك في مكان واحد';

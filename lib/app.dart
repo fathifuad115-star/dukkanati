@@ -9,7 +9,11 @@ import 'features/home/home_shell.dart';
 
 /// Gives every screen access to the controller without extra packages.
 class AppScope extends InheritedNotifier<AppController> {
-  const AppScope({super.key, required AppController controller, required super.child}) : super(notifier: controller);
+  const AppScope({
+    super.key,
+    required AppController controller,
+    required super.child,
+  }) : super(notifier: controller);
 
   static AppController of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
@@ -23,7 +27,8 @@ class DukkanatiApp extends StatefulWidget {
   State<DukkanatiApp> createState() => _DukkanatiAppState();
 }
 
-class _DukkanatiAppState extends State<DukkanatiApp> with WidgetsBindingObserver {
+class _DukkanatiAppState extends State<DukkanatiApp>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();

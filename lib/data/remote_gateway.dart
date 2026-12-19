@@ -17,7 +17,7 @@ final class SupabaseGateway implements RemotePort {
     for (final table in kTables) {
       final rows = <Map<String, dynamic>>[];
       var orderBy = table == 'store_settings' ? 'owner' : 'id';
-      for (var offset = 0;; offset += 1000) {
+      for (var offset = 0; ; offset += 1000) {
         List<dynamic> page;
         try {
           page = await _page(table, owner, orderBy, offset);
@@ -40,44 +40,73 @@ final class SupabaseGateway implements RemotePort {
     return out;
   }
 
-  Future<List<dynamic>> _page(String table, String owner, String orderBy, int offset) =>
-      client.from(table).select().eq('owner', owner).order(orderBy).range(offset, offset + 999);
+  Future<List<dynamic>> _page(
+    String table,
+    String owner,
+    String orderBy,
+    int offset,
+  ) => client
+      .from(table)
+      .select()
+      .eq('owner', owner)
+      .order(orderBy)
+      .range(offset, offset + 999);
 
   @override
   Future<void> execute(String op, Map<String, dynamic> payload) async {
     switch (op) {
       case 'insert_customer':
-        await client.from('customers').upsert(payload, onConflict: 'id', ignoreDuplicates: true);
+        await client
+            .from('customers')
+            .upsert(payload, onConflict: 'id', ignoreDuplicates: true);
       case 'update_customer':
         await _update('customers', payload);
       case 'set_share_token':
         // payload: {id, share_token, token_hash} (both null = revoke)
-        await _mustMatch(client.from('customers').update({
-          'share_token': payload['share_token'],
-          'token_hash': payload['token_hash'],
-        }).eq('id', payload['id'] as String).select('id'));
+        await _mustMatch(
+          client
+              .from('customers')
+              .update({
+                'share_token': payload['share_token'],
+                'token_hash': payload['token_hash'],
+              })
+              .eq('id', payload['id'] as String)
+              .select('id'),
+        );
       case 'insert_transaction':
         // Idempotent: a retry with the same id is ignored by the database.
-        await client.from('transactions').upsert(payload, onConflict: 'id', ignoreDuplicates: true);
+        await client
+            .from('transactions')
+            .upsert(payload, onConflict: 'id', ignoreDuplicates: true);
       case 'void_transaction':
-        await _mustMatch(client.from('transactions').update({
-          'voided': true,
-          'void_reason': payload['void_reason'],
-        }).eq('id', payload['id'] as String).select('id'));
+        await _mustMatch(
+          client
+              .from('transactions')
+              .update({'voided': true, 'void_reason': payload['void_reason']})
+              .eq('id', payload['id'] as String)
+              .select('id'),
+        );
       case 'insert_product':
-        await client.from('products').upsert(payload, onConflict: 'id', ignoreDuplicates: true);
+        await client
+            .from('products')
+            .upsert(payload, onConflict: 'id', ignoreDuplicates: true);
       case 'update_product':
         // Partial update: never touches qty_on_hand (stock changes only via RPC).
         await _update('products', payload);
       case 'upsert_expense':
         await client.from('expenses').upsert(payload);
       case 'insert_transfer':
-        await client.from('transfers').upsert(payload, onConflict: 'id', ignoreDuplicates: true);
+        await client
+            .from('transfers')
+            .upsert(payload, onConflict: 'id', ignoreDuplicates: true);
       case 'void_transfer':
-        await _mustMatch(client.from('transfers').update({
-          'voided': true,
-          'void_reason': payload['void_reason'],
-        }).eq('id', payload['id'] as String).select('id'));
+        await _mustMatch(
+          client
+              .from('transfers')
+              .update({'voided': true, 'void_reason': payload['void_reason']})
+              .eq('id', payload['id'] as String)
+              .select('id'),
+        );
       case 'upsert_settings':
         await client.from('store_settings').upsert(payload);
       case 'record_stock_purchase':
@@ -109,7 +138,13 @@ final class SupabaseGateway implements RemotePort {
 
   Future<void> _update(String table, Map<String, dynamic> payload) async {
     final fields = Map<String, dynamic>.from(payload)..remove('id');
-    await _mustMatch(client.from(table).update(fields).eq('id', payload['id'] as String).select('id'));
+    await _mustMatch(
+      client
+          .from(table)
+          .update(fields)
+          .eq('id', payload['id'] as String)
+          .select('id'),
+    );
   }
 
   /// A PostgREST update that matches no visible row (wrong id, or RLS hides it)
@@ -121,7 +156,11 @@ final class SupabaseGateway implements RemotePort {
   }
 
   /// Online-only. Same bucket/path convention as legacy (`shop-assets/<owner>/<id>.<ext>`).
-  Future<String> uploadImage({required String owner, required String id, required File file}) async {
+  Future<String> uploadImage({
+    required String owner,
+    required String id,
+    required File file,
+  }) async {
     final ext = file.path.split('.').last.toLowerCase();
     final contentType = switch (ext) {
       'png' => 'image/png',
@@ -129,7 +168,9 @@ final class SupabaseGateway implements RemotePort {
       _ => 'image/jpeg',
     };
     final path = '$owner/$id.$ext';
-    await client.storage.from('shop-assets').upload(
+    await client.storage
+        .from('shop-assets')
+        .upload(
           path,
           file,
           fileOptions: FileOptions(contentType: contentType, upsert: true),

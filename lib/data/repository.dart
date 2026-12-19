@@ -39,16 +39,24 @@ final class LedgerRepository {
     final decoded = jsonDecode(text) as Map<String, dynamic>;
     final raw = <String, List<Map<String, dynamic>>>{
       for (final e in (decoded['tables'] as Map<String, dynamic>).entries)
-        e.key: List<Map<String, dynamic>>.from((e.value as List).map((x) => Map<String, dynamic>.from(x as Map))),
+        e.key: List<Map<String, dynamic>>.from(
+          (e.value as List).map((x) => Map<String, dynamic>.from(x as Map)),
+        ),
     };
-    return Snapshot.fromRaw(raw, syncedAt: DateTime.tryParse((decoded['at'] ?? '') as String));
+    return Snapshot.fromRaw(
+      raw,
+      syncedAt: DateTime.tryParse((decoded['at'] ?? '') as String),
+    );
   }
 
   /// Pulls fresh data and refreshes the cache. Throws on network/server failure.
   Future<Snapshot> refresh(String owner) async {
     final raw = await remote.pullAll(owner);
     final now = DateTime.now();
-    await local.writeCache(_cacheKey(owner), jsonEncode({'at': now.toIso8601String(), 'tables': raw}));
+    await local.writeCache(
+      _cacheKey(owner),
+      jsonEncode({'at': now.toIso8601String(), 'tables': raw}),
+    );
     return Snapshot.fromRaw(raw, syncedAt: now);
   }
 
@@ -66,7 +74,9 @@ final class LedgerRepository {
     while (_inFlight != null) {
       try {
         await _inFlight;
-      } catch (_) {/* the other caller handles its own error */}
+      } catch (_) {
+        /* the other caller handles its own error */
+      }
     }
     final run = _flushOnce(owner, interactiveGroup);
     _inFlight = run;
@@ -90,7 +100,12 @@ final class LedgerRepository {
         continue;
       }
       if (deadGroups.contains(entry.groupId)) {
-        await local.update(entry.copyWith(status: OutboxStatus.blocked, lastError: 'تعتمد على عملية فاشلة سابقة.'));
+        await local.update(
+          entry.copyWith(
+            status: OutboxStatus.blocked,
+            lastError: 'تعتمد على عملية فاشلة سابقة.',
+          ),
+        );
         continue;
       }
       try {
@@ -99,21 +114,30 @@ final class LedgerRepository {
         partiallySent.add(entry.groupId);
         synced++;
       } catch (e) {
-        if (isNetworkError(e)) return FlushResult(synced: synced, offline: true);
-        if (isAuthError(e)) return FlushResult(synced: synced, authExpired: true);
+        if (isNetworkError(e))
+          return FlushResult(synced: synced, offline: true);
+        if (isAuthError(e))
+          return FlushResult(synced: synced, authExpired: true);
         final message = describeError(e);
-        if (interactiveGroup != null && entry.groupId == interactiveGroup && !partiallySent.contains(entry.groupId)) {
+        if (interactiveGroup != null &&
+            entry.groupId == interactiveGroup &&
+            !partiallySent.contains(entry.groupId)) {
           // Nothing of this group reached the server: safe to discard entirely.
-          final ids = all.where((x) => x.groupId == interactiveGroup).map((x) => x.id).toList();
+          final ids = all
+              .where((x) => x.groupId == interactiveGroup)
+              .map((x) => x.id)
+              .toList();
           await local.remove(ids);
           return FlushResult(synced: synced, rejectedMessage: message);
         }
         // Otherwise keep it visible as failed (a retry or manual review is needed).
-        await local.update(entry.copyWith(
-          status: OutboxStatus.failed,
-          attempts: entry.attempts + 1,
-          lastError: message,
-        ));
+        await local.update(
+          entry.copyWith(
+            status: OutboxStatus.failed,
+            attempts: entry.attempts + 1,
+            lastError: message,
+          ),
+        );
         deadGroups.add(entry.groupId);
       }
     }
@@ -126,14 +150,20 @@ final class LedgerRepository {
     final target = all.where((e) => e.id == id).toList();
     if (target.isEmpty) return;
     final group = target.first.groupId;
-    for (final e in all.where((e) => e.groupId == group && e.status != OutboxStatus.pending)) {
-      await local.update(e.copyWith(status: OutboxStatus.pending, clearError: true));
+    for (final e in all.where(
+      (e) => e.groupId == group && e.status != OutboxStatus.pending,
+    )) {
+      await local.update(
+        e.copyWith(status: OutboxStatus.pending, clearError: true),
+      );
     }
   }
 
   /// Discards a group that never reached the server (user-confirmed).
   Future<void> discardGroup(String owner, String groupId) async {
     final all = await local.entries(owner);
-    await local.remove(all.where((e) => e.groupId == groupId).map((e) => e.id).toList());
+    await local.remove(
+      all.where((e) => e.groupId == groupId).map((e) => e.id).toList(),
+    );
   }
 }

@@ -24,10 +24,10 @@ final class SubmitOutcome {
   bool get ok => kind != SubmitKind.rejected;
 
   String get userMessage => switch (kind) {
-        SubmitKind.synced => 'تم الحفظ والمزامنة.',
-        SubmitKind.queued => message ?? 'حُفظت محليًا وهي بانتظار المزامنة.',
-        SubmitKind.rejected => message ?? 'رفض الخادم العملية، لم يُحفظ شيء.',
-      };
+    SubmitKind.synced => 'تم الحفظ والمزامنة.',
+    SubmitKind.queued => message ?? 'حُفظت محليًا وهي بانتظار المزامنة.',
+    SubmitKind.rejected => message ?? 'رفض الخادم العملية، لم يُحفظ شيء.',
+  };
 }
 
 final class CartLine {
@@ -37,7 +37,11 @@ final class CartLine {
 }
 
 final class AppController extends ChangeNotifier {
-  AppController({required this.client, required this.repo, required this.gateway});
+  AppController({
+    required this.client,
+    required this.repo,
+    required this.gateway,
+  });
 
   final SupabaseClient client;
   final LedgerRepository repo;
@@ -57,12 +61,17 @@ final class AppController extends ChangeNotifier {
   User? get user => client.auth.currentUser;
   String get owner => user!.id;
   bool get signedIn => user != null;
-  int get pendingCount => outbox.where((e) => e.status == OutboxStatus.pending).length;
-  int get failedCount => outbox.where((e) => e.status != OutboxStatus.pending).length;
+  int get pendingCount =>
+      outbox.where((e) => e.status == OutboxStatus.pending).length;
+  int get failedCount =>
+      outbox.where((e) => e.status != OutboxStatus.pending).length;
 
   Future<void> init() async {
     final saved = await repo.local.readCache('pref:theme');
-    themeMode = ThemeMode.values.firstWhere((m) => m.name == saved, orElse: () => ThemeMode.system);
+    themeMode = ThemeMode.values.firstWhere(
+      (m) => m.name == saved,
+      orElse: () => ThemeMode.system,
+    );
     _authSub = client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut) {
         snapshot = Snapshot.empty();
@@ -98,12 +107,16 @@ final class AppController extends ChangeNotifier {
   /// Returns an Arabic error message, or null on success.
   Future<String?> signIn(String email, String password) async {
     try {
-      await client.auth.signInWithPassword(email: email.trim(), password: password);
+      await client.auth.signInWithPassword(
+        email: email.trim(),
+        password: password,
+      );
       await _enterSession();
       return null;
     } on AuthException catch (e) {
       final m = e.message.toLowerCase();
-      if (m.contains('email not confirmed') || m.contains('email_not_confirmed')) {
+      if (m.contains('email not confirmed') ||
+          m.contains('email_not_confirmed')) {
         return 'الحساب غير مفعّل. أكّد البريد الإلكتروني أولًا.';
       }
       if (m.contains('invalid login') || m.contains('invalid_credentials')) {
@@ -111,7 +124,9 @@ final class AppController extends ChangeNotifier {
       }
       return 'تعذّر تسجيل الدخول (${e.message}).';
     } catch (e) {
-      return isNetworkError(e) ? 'تعذّر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.' : describeError(e);
+      return isNetworkError(e)
+          ? 'تعذّر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.'
+          : describeError(e);
     }
   }
 
@@ -131,7 +146,9 @@ final class AppController extends ChangeNotifier {
       // Offline: still end the session on this device (the queue stays on disk, per owner).
       try {
         await client.auth.signOut(scope: SignOutScope.local);
-      } catch (_) {/* fall through: local state is cleared below */}
+      } catch (_) {
+        /* fall through: local state is cleared below */
+      }
     }
     snapshot = Snapshot.empty();
     outbox = const [];
@@ -180,8 +197,20 @@ final class AppController extends ChangeNotifier {
 
   // ---------------------------------------------------------------- core submit
 
-  OutboxEntry _entry(String group, String op, Map<String, dynamic> payload, String label, {String? id}) =>
-      OutboxEntry(id: id ?? _uuid.v4(), owner: owner, groupId: group, op: op, payload: payload, label: label);
+  OutboxEntry _entry(
+    String group,
+    String op,
+    Map<String, dynamic> payload,
+    String label, {
+    String? id,
+  }) => OutboxEntry(
+    id: id ?? _uuid.v4(),
+    owner: owner,
+    groupId: group,
+    op: op,
+    payload: payload,
+    label: label,
+  );
 
   /// Queue → try to send → report honestly what state the operation is in.
   Future<SubmitOutcome> _submit(List<OutboxEntry> entries) async {
@@ -205,16 +234,18 @@ final class AppController extends ChangeNotifier {
         res.authExpired
             ? 'انتهت الجلسة. سجّل الدخول من جديد؛ العملية محفوظة محليًا.'
             : failed && partlySaved
-                ? 'تم حفظ جزء من العملية على الخادم وفشل الباقي (مثل الدفعة). لا تُعد إدخال العملية؛ راجع مركز المزامنة.'
-                : failed
-                    ? 'فشلت المزامنة؛ راجع مركز المزامنة.'
-                    : 'حُفظت محليًا — بانتظار المزامنة عند توفر الاتصال.',
+            ? 'تم حفظ جزء من العملية على الخادم وفشل الباقي (مثل الدفعة). لا تُعد إدخال العملية؛ راجع مركز المزامنة.'
+            : failed
+            ? 'فشلت المزامنة؛ راجع مركز المزامنة.'
+            : 'حُفظت محليًا — بانتظار المزامنة عند توفر الاتصال.',
       );
     }
     offline = false;
     try {
       snapshot = await repo.refresh(owner);
-    } catch (_) {/* data is saved; the next refresh will catch up */}
+    } catch (_) {
+      /* data is saved; the next refresh will catch up */
+    }
     notifyListeners();
     return const SubmitOutcome(SubmitKind.synced);
   }
@@ -223,7 +254,11 @@ final class AppController extends ChangeNotifier {
 
   // ---------------------------------------------------------------- customers
 
-  Future<SubmitOutcome> addCustomer({required String name, String? phone, required Money opening}) {
+  Future<SubmitOutcome> addCustomer({
+    required String name,
+    String? phone,
+    required Money opening,
+  }) {
     final id = _uuid.v4();
     return _submit([
       _entry(id, 'insert_customer', {
@@ -237,7 +272,12 @@ final class AppController extends ChangeNotifier {
     ]);
   }
 
-  Future<SubmitOutcome> editCustomer(Customer c, {required String name, String? phone, required Money opening}) {
+  Future<SubmitOutcome> editCustomer(
+    Customer c, {
+    required String name,
+    String? phone,
+    required Money opening,
+  }) {
     final g = _uuid.v4();
     return _submit([
       _entry(g, 'update_customer', {
@@ -253,12 +293,19 @@ final class AppController extends ChangeNotifier {
   Future<SubmitOutcome> setCustomerArchived(Customer c, bool archived) {
     final g = _uuid.v4();
     return _submit([
-      _entry(g, 'update_customer', {'id': c.id, 'deleted': archived},
-          '${archived ? 'أرشفة' : 'استعادة'} زبون: ${c.name}'),
+      _entry(g, 'update_customer', {
+        'id': c.id,
+        'deleted': archived,
+      }, '${archived ? 'أرشفة' : 'استعادة'} زبون: ${c.name}'),
     ]);
   }
 
-  Future<SubmitOutcome> recordPayment(Customer c, Money amount, String description, DateTime when) {
+  Future<SubmitOutcome> recordPayment(
+    Customer c,
+    Money amount,
+    String description,
+    DateTime when,
+  ) {
     final id = _uuid.v4();
     return _submit([
       _entry(id, 'insert_transaction', {
@@ -275,7 +322,12 @@ final class AppController extends ChangeNotifier {
   }
 
   /// Manual debt through the existing RPC (no items, additional amount only).
-  Future<SubmitOutcome> recordDebt(Customer c, Money amount, String description, DateTime when) {
+  Future<SubmitOutcome> recordDebt(
+    Customer c,
+    Money amount,
+    String description,
+    DateTime when,
+  ) {
     final id = _uuid.v4();
     return _submit([
       _entry(id, 'create_customer_debt', {
@@ -283,7 +335,9 @@ final class AppController extends ChangeNotifier {
         'p_customer_id': c.id,
         'p_items': <Map<String, dynamic>>[],
         'p_additional_amount': amount.decimal,
-        'p_description': description.trim().isEmpty ? 'دين' : description.trim(),
+        'p_description': description.trim().isEmpty
+            ? 'دين'
+            : description.trim(),
         'p_occurred_at': _iso(when),
       }, 'دين ${c.name}'),
     ]);
@@ -293,31 +347,52 @@ final class AppController extends ChangeNotifier {
   /// payment is a SECOND idempotent operation queued after the sale: if the sale
   /// is rejected the payment is never sent; if only the payment fails the ledger
   /// still holds a valid debt.
-  Future<SubmitOutcome> sell(Customer c, List<CartLine> lines, {String note = '', Money? payNow, required DateTime when}) {
+  Future<SubmitOutcome> sell(
+    Customer c,
+    List<CartLine> lines, {
+    String note = '',
+    Money? payNow,
+    required DateTime when,
+  }) {
     final saleId = _uuid.v4();
     final entries = <OutboxEntry>[
-      _entry(saleId, 'create_customer_sale', {
-        'p_transaction_id': saleId,
-        'p_customer_id': c.id,
-        'p_items': [
-          for (final l in lines) {'product_id': l.product.id, 'quantity': l.quantity},
-        ],
-        'p_description': note.trim().isEmpty ? 'بيع' : note.trim(),
-        'p_occurred_at': _iso(when),
-      }, 'بيع إلى ${c.name}', id: saleId),
+      _entry(
+        saleId,
+        'create_customer_sale',
+        {
+          'p_transaction_id': saleId,
+          'p_customer_id': c.id,
+          'p_items': [
+            for (final l in lines)
+              {'product_id': l.product.id, 'quantity': l.quantity},
+          ],
+          'p_description': note.trim().isEmpty ? 'بيع' : note.trim(),
+          'p_occurred_at': _iso(when),
+        },
+        'بيع إلى ${c.name}',
+        id: saleId,
+      ),
     ];
     if (payNow != null && payNow.isPositive) {
       final payId = _uuid.v4();
-      entries.add(_entry(saleId, 'insert_transaction', {
-        'id': payId,
-        'owner': owner,
-        'customer_id': c.id,
-        'type': 'payment',
-        'amount': payNow.decimal,
-        'description': 'دفعة عند البيع',
-        'occurred_at': _iso(when),
-        'voided': false,
-      }, 'دفعة عند البيع — ${c.name}', id: payId));
+      entries.add(
+        _entry(
+          saleId,
+          'insert_transaction',
+          {
+            'id': payId,
+            'owner': owner,
+            'customer_id': c.id,
+            'type': 'payment',
+            'amount': payNow.decimal,
+            'description': 'دفعة عند البيع',
+            'occurred_at': _iso(when),
+            'voided': false,
+          },
+          'دفعة عند البيع — ${c.name}',
+          id: payId,
+        ),
+      );
     }
     return _submit(entries);
   }
@@ -325,28 +400,48 @@ final class AppController extends ChangeNotifier {
   Future<SubmitOutcome> voidTransaction(LedgerTx t, String reason) {
     final g = _uuid.v4();
     return _submit([
-      _entry(g, 'void_transaction', {'id': t.id, 'void_reason': reason.trim()}, 'إلغاء حركة'),
+      _entry(g, 'void_transaction', {
+        'id': t.id,
+        'void_reason': reason.trim(),
+      }, 'إلغاء حركة'),
     ]);
   }
 
   // ---------------------------------------------------------------- statement links
 
   /// Returns the live URL only when the token is confirmed saved on the server.
-  Future<({SubmitOutcome outcome, String? url})> createShareLink(Customer c, {bool renew = false}) async {
-    if (c.shareToken != null && !renew) return (outcome: const SubmitOutcome(SubmitKind.synced), url: statementUrl(c.shareToken!));
+  Future<({SubmitOutcome outcome, String? url})> createShareLink(
+    Customer c, {
+    bool renew = false,
+  }) async {
+    if (c.shareToken != null && !renew)
+      return (
+        outcome: const SubmitOutcome(SubmitKind.synced),
+        url: statementUrl(c.shareToken!),
+      );
     final token = generateShareToken();
     final g = _uuid.v4();
     final outcome = await _submit([
-      _entry(g, 'set_share_token', {'id': c.id, 'share_token': token, 'token_hash': tokenHash(token)},
-          'رابط كشف حساب ${c.name}'),
+      _entry(g, 'set_share_token', {
+        'id': c.id,
+        'share_token': token,
+        'token_hash': tokenHash(token),
+      }, 'رابط كشف حساب ${c.name}'),
     ]);
-    return (outcome: outcome, url: outcome.kind == SubmitKind.synced ? statementUrl(token) : null);
+    return (
+      outcome: outcome,
+      url: outcome.kind == SubmitKind.synced ? statementUrl(token) : null,
+    );
   }
 
   Future<SubmitOutcome> revokeShareLink(Customer c) {
     final g = _uuid.v4();
     return _submit([
-      _entry(g, 'set_share_token', {'id': c.id, 'share_token': null, 'token_hash': null}, 'إلغاء رابط ${c.name}'),
+      _entry(g, 'set_share_token', {
+        'id': c.id,
+        'share_token': null,
+        'token_hash': null,
+      }, 'إلغاء رابط ${c.name}'),
     ]);
   }
 
@@ -374,17 +469,36 @@ final class AppController extends ChangeNotifier {
     };
     return _submit([
       existing == null
-          ? _entry(id, 'insert_product', {'id': id, 'owner': owner, 'active': true, ...fields}, 'منتج جديد: ${name.trim()}')
-          : _entry(id, 'update_product', {'id': id, ...fields}, 'تعديل منتج: ${name.trim()}'),
+          ? _entry(id, 'insert_product', {
+              'id': id,
+              'owner': owner,
+              'active': true,
+              ...fields,
+            }, 'منتج جديد: ${name.trim()}')
+          : _entry(id, 'update_product', {
+              'id': id,
+              ...fields,
+            }, 'تعديل منتج: ${name.trim()}'),
     ]);
   }
 
   Future<SubmitOutcome> setProductActive(Product p, bool active) {
     final g = _uuid.v4();
-    return _submit([_entry(g, 'update_product', {'id': p.id, 'active': active}, '${active ? 'استعادة' : 'أرشفة'} منتج: ${p.name}')]);
+    return _submit([
+      _entry(g, 'update_product', {
+        'id': p.id,
+        'active': active,
+      }, '${active ? 'استعادة' : 'أرشفة'} منتج: ${p.name}'),
+    ]);
   }
 
-  Future<SubmitOutcome> purchaseStock(Product p, num quantity, Money unitCost, String note, DateTime when) {
+  Future<SubmitOutcome> purchaseStock(
+    Product p,
+    num quantity,
+    Money unitCost,
+    String note,
+    DateTime when,
+  ) {
     final id = _uuid.v4();
     return _submit([
       _entry(id, 'record_stock_purchase', {
@@ -404,7 +518,13 @@ final class AppController extends ChangeNotifier {
 
   // ---------------------------------------------------------------- expenses / transfers / settings
 
-  Future<SubmitOutcome> saveExpense({Expense? existing, required String title, required String category, required Money amount, required DateTime when}) {
+  Future<SubmitOutcome> saveExpense({
+    Expense? existing,
+    required String title,
+    required String category,
+    required Money amount,
+    required DateTime when,
+  }) {
     final id = existing?.id ?? _uuid.v4();
     return _submit([
       _entry(id, 'upsert_expense', {
@@ -418,14 +538,22 @@ final class AppController extends ChangeNotifier {
     ]);
   }
 
-  Future<SubmitOutcome> recordTransfer({required String sender, String? phone, required Money amount, String? note, required DateTime when}) {
+  Future<SubmitOutcome> recordTransfer({
+    required String sender,
+    String? phone,
+    required Money amount,
+    String? note,
+    required DateTime when,
+  }) {
     final id = _uuid.v4();
     return _submit([
       _entry(id, 'insert_transfer', {
         'id': id,
         'owner': owner,
         'sender_name': sender.trim(),
-        'sender_phone': (phone == null || phone.trim().isEmpty) ? null : phone.trim(),
+        'sender_phone': (phone == null || phone.trim().isEmpty)
+            ? null
+            : phone.trim(),
         'amount': amount.decimal,
         'note': (note == null || note.trim().isEmpty) ? null : note.trim(),
         'occurred_at': _iso(when),
@@ -436,7 +564,12 @@ final class AppController extends ChangeNotifier {
 
   Future<SubmitOutcome> voidTransfer(IncomingTransfer t, String reason) {
     final g = _uuid.v4();
-    return _submit([_entry(g, 'void_transfer', {'id': t.id, 'void_reason': reason.trim()}, 'إلغاء حوالة')]);
+    return _submit([
+      _entry(g, 'void_transfer', {
+        'id': t.id,
+        'void_reason': reason.trim(),
+      }, 'إلغاء حوالة'),
+    ]);
   }
 
   Future<SubmitOutcome> saveStoreName(String name) {

@@ -4,9 +4,27 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
 
-Map<String, dynamic> cust(String id, num opening) => {'id': id, 'name': 'زبون $id', 'opening_balance': opening, 'deleted': false};
-Map<String, dynamic> tx(String id, String cid, String type, num amount, String at, {bool voided = false}) =>
-    {'id': id, 'customer_id': cid, 'type': type, 'amount': amount, 'occurred_at': at, 'voided': voided};
+Map<String, dynamic> cust(String id, num opening) => {
+  'id': id,
+  'name': 'زبون $id',
+  'opening_balance': opening,
+  'deleted': false,
+};
+Map<String, dynamic> tx(
+  String id,
+  String cid,
+  String type,
+  num amount,
+  String at, {
+  bool voided = false,
+}) => {
+  'id': id,
+  'customer_id': cid,
+  'type': type,
+  'amount': amount,
+  'occurred_at': at,
+  'voided': voided,
+};
 
 void main() {
   test('customer balance = opening + debts - payments, voided ignored', () {
@@ -18,15 +36,34 @@ void main() {
         tx('t3', 'c1', 'debt', 999, '2026-01-04T10:00:00Z', voided: true),
       ],
     );
-    expect(customerBalance(s.customers.first, s.txByCustomer['c1']!).cents, 12000);
+    expect(
+      customerBalance(s.customers.first, s.txByCustomer['c1']!).cents,
+      12000,
+    );
   });
 
   group('metrics keep revenue, cash and profit separate', () {
     final s = snapshotOf(
       customers: [cust('c1', 0)],
       products: [
-        {'id': 'p1', 'name': 'سكر', 'qty_on_hand': 10, 'reorder_level': 2, 'cost_price': 4, 'sale_price': 6, 'active': true},
-        {'id': 'p2', 'name': 'ملح', 'qty_on_hand': 1, 'reorder_level': 2, 'cost_price': 1, 'sale_price': 2, 'active': true},
+        {
+          'id': 'p1',
+          'name': 'سكر',
+          'qty_on_hand': 10,
+          'reorder_level': 2,
+          'cost_price': 4,
+          'sale_price': 6,
+          'active': true,
+        },
+        {
+          'id': 'p2',
+          'name': 'ملح',
+          'qty_on_hand': 1,
+          'reorder_level': 2,
+          'cost_price': 1,
+          'sale_price': 2,
+          'active': true,
+        },
       ],
       transactions: [
         tx('sale', 'c1', 'debt', 60, '2026-05-10T10:00:00Z'), // 10 x 6
@@ -34,17 +71,50 @@ void main() {
         tx('pay', 'c1', 'payment', 25, '2026-05-12T10:00:00Z'),
       ],
       saleItems: [
-        {'id': 'i1', 'transaction_id': 'sale', 'product_id': 'p1', 'product_name': 'سكر', 'quantity': 10, 'unit_price': 6, 'unit_cost': 4},
+        {
+          'id': 'i1',
+          'transaction_id': 'sale',
+          'product_id': 'p1',
+          'product_name': 'سكر',
+          'quantity': 10,
+          'unit_price': 6,
+          'unit_cost': 4,
+        },
       ],
       expenses: [
-        {'id': 'e1', 'title': 'كهرباء', 'category': 'General', 'amount': 5, 'incurred_at': '2026-05-12T10:00:00Z'},
+        {
+          'id': 'e1',
+          'title': 'كهرباء',
+          'category': 'General',
+          'amount': 5,
+          'incurred_at': '2026-05-12T10:00:00Z',
+        },
       ],
       movements: [
-        {'id': 'm1', 'product_id': 'p1', 'movement_type': 'purchase', 'quantity': 20, 'unit_cost': 4, 'occurred_at': '2026-05-01T10:00:00Z'},
+        {
+          'id': 'm1',
+          'product_id': 'p1',
+          'movement_type': 'purchase',
+          'quantity': 20,
+          'unit_cost': 4,
+          'occurred_at': '2026-05-01T10:00:00Z',
+        },
       ],
       transfers: [
-        {'id': 'tr1', 'sender_name': 'أحمد', 'amount': 10, 'occurred_at': '2026-05-13T10:00:00Z', 'voided': false},
-        {'id': 'tr2', 'sender_name': 'ملغاة', 'amount': 500, 'occurred_at': '2026-05-13T10:00:00Z', 'voided': true},
+        {
+          'id': 'tr1',
+          'sender_name': 'أحمد',
+          'amount': 10,
+          'occurred_at': '2026-05-13T10:00:00Z',
+          'voided': false,
+        },
+        {
+          'id': 'tr2',
+          'sender_name': 'ملغاة',
+          'amount': 500,
+          'occurred_at': '2026-05-13T10:00:00Z',
+          'voided': true,
+        },
       ],
     );
     final p = Period(DateTime(2026, 5, 1), DateTime(2026, 6, 1), 'مايو');
@@ -76,7 +146,10 @@ void main() {
       expect(cashBalance(s).cents, 2500 + 1000 - 8000 - 500);
     });
     test('period filter excludes other months', () {
-      final other = computeMetrics(s, Period(DateTime(2026, 6, 1), DateTime(2026, 7, 1), 'يونيو'));
+      final other = computeMetrics(
+        s,
+        Period(DateTime(2026, 6, 1), DateTime(2026, 7, 1), 'يونيو'),
+      );
       expect(other.salesRevenue.isZero, isTrue);
       expect(other.cashCollected.isZero, isTrue);
     });

@@ -23,15 +23,15 @@ final class Customer {
   });
 
   factory Customer.fromRow(Map<String, dynamic> r) => Customer(
-        id: r['id'] as String,
-        name: (r['name'] ?? '') as String,
-        phone: _str(r['phone']),
-        openingBalance: Money.fromDecimal(_num(r['opening_balance'])),
-        tokenHash: _str(r['token_hash']),
-        shareToken: _str(r['share_token']),
-        archived: r['deleted'] == true,
-        createdAt: _date(r['created_at']),
-      );
+    id: r['id'] as String,
+    name: (r['name'] ?? '') as String,
+    phone: _str(r['phone']),
+    openingBalance: Money.fromDecimal(_num(r['opening_balance'])),
+    tokenHash: _str(r['token_hash']),
+    shareToken: _str(r['share_token']),
+    archived: r['deleted'] == true,
+    createdAt: _date(r['created_at']),
+  );
 
   final String id;
   final String name;
@@ -56,15 +56,15 @@ final class LedgerTx {
   });
 
   factory LedgerTx.fromRow(Map<String, dynamic> r) => LedgerTx(
-        id: r['id'] as String,
-        customerId: r['customer_id'] as String,
-        isPayment: r['type'] == 'payment',
-        amount: Money.fromDecimal(_num(r['amount'])),
-        description: _str(r['description']),
-        occurredAt: _date(r['occurred_at']),
-        voided: r['voided'] == true,
-        voidReason: _str(r['void_reason']),
-      );
+    id: r['id'] as String,
+    customerId: r['customer_id'] as String,
+    isPayment: r['type'] == 'payment',
+    amount: Money.fromDecimal(_num(r['amount'])),
+    description: _str(r['description']),
+    occurredAt: _date(r['occurred_at']),
+    voided: r['voided'] == true,
+    voidReason: _str(r['void_reason']),
+  );
 
   final String id;
   final String customerId;
@@ -91,17 +91,17 @@ final class Product {
   });
 
   factory Product.fromRow(Map<String, dynamic> r) => Product(
-        id: r['id'] as String,
-        name: (r['name'] ?? '') as String,
-        category: (r['category'] ?? 'General') as String,
-        unit: (r['unit'] ?? 'pcs') as String,
-        imageUrl: _str(r['image_url']),
-        qty: _num(r['qty_on_hand']),
-        reorderLevel: _num(r['reorder_level']),
-        cost: Money.fromDecimal(_num(r['cost_price'])),
-        price: Money.fromDecimal(_num(r['sale_price'])),
-        active: r['active'] != false,
-      );
+    id: r['id'] as String,
+    name: (r['name'] ?? '') as String,
+    category: (r['category'] ?? 'General') as String,
+    unit: (r['unit'] ?? 'pcs') as String,
+    imageUrl: _str(r['image_url']),
+    qty: _num(r['qty_on_hand']),
+    reorderLevel: _num(r['reorder_level']),
+    cost: Money.fromDecimal(_num(r['cost_price'])),
+    price: Money.fromDecimal(_num(r['sale_price'])),
+    active: r['active'] != false,
+  );
 
   final String id;
   final String name;
@@ -115,7 +115,8 @@ final class Product {
   final bool active;
 
   /// Profit margin on price (0..1), or null when the price is zero.
-  double? get margin => price.cents == 0 ? null : (price - cost).cents / price.cents;
+  double? get margin =>
+      price.cents == 0 ? null : (price - cost).cents / price.cents;
   bool get lowStock => active && qty <= reorderLevel;
   Money get stockValue => cost.timesQuantity(qty);
 }
@@ -133,15 +134,15 @@ final class Movement {
   });
 
   factory Movement.fromRow(Map<String, dynamic> r) => Movement(
-        id: r['id'] as String,
-        productId: r['product_id'] as String,
-        type: (r['movement_type'] ?? '') as String,
-        quantity: _num(r['quantity']),
-        unitCost: Money.fromDecimal(_num(r['unit_cost'])),
-        note: _str(r['note']),
-        sourceTxId: _str(r['source_transaction_id']),
-        occurredAt: _date(r['occurred_at']),
-      );
+    id: r['id'] as String,
+    productId: r['product_id'] as String,
+    type: (r['movement_type'] ?? '') as String,
+    quantity: _num(r['quantity']),
+    unitCost: Money.fromDecimal(_num(r['unit_cost'])),
+    note: _str(r['note']),
+    sourceTxId: _str(r['source_transaction_id']),
+    occurredAt: _date(r['occurred_at']),
+  );
 
   final String id;
   final String productId;
@@ -165,14 +166,14 @@ final class SaleItem {
   });
 
   factory SaleItem.fromRow(Map<String, dynamic> r) => SaleItem(
-        id: (r['id'] ?? '') as String,
-        transactionId: r['transaction_id'] as String,
-        productId: _str(r['product_id']),
-        productName: (r['product_name'] ?? '') as String,
-        quantity: _num(r['quantity']),
-        unitPrice: Money.fromDecimal(_num(r['unit_price'])),
-        unitCost: Money.fromDecimal(_num(r['unit_cost'])),
-      );
+    id: (r['id'] ?? '') as String,
+    transactionId: r['transaction_id'] as String,
+    productId: _str(r['product_id']),
+    productName: (r['product_name'] ?? '') as String,
+    quantity: _num(r['quantity']),
+    unitPrice: Money.fromDecimal(_num(r['unit_price'])),
+    unitCost: Money.fromDecimal(_num(r['unit_cost'])),
+  );
 
   final String id;
   final String transactionId;
@@ -196,12 +197,12 @@ final class Expense {
   });
 
   factory Expense.fromRow(Map<String, dynamic> r) => Expense(
-        id: r['id'] as String,
-        title: (r['title'] ?? '') as String,
-        category: (r['category'] ?? 'General') as String,
-        amount: Money.fromDecimal(_num(r['amount'])),
-        incurredAt: _date(r['incurred_at']),
-      );
+    id: r['id'] as String,
+    title: (r['title'] ?? '') as String,
+    category: (r['category'] ?? 'General') as String,
+    amount: Money.fromDecimal(_num(r['amount'])),
+    incurredAt: _date(r['incurred_at']),
+  );
 
   final String id;
   final String title;
@@ -223,15 +224,15 @@ final class IncomingTransfer {
   });
 
   factory IncomingTransfer.fromRow(Map<String, dynamic> r) => IncomingTransfer(
-        id: r['id'] as String,
-        senderName: (r['sender_name'] ?? '') as String,
-        senderPhone: _str(r['sender_phone']),
-        amount: Money.fromDecimal(_num(r['amount'])),
-        note: _str(r['note']),
-        occurredAt: _date(r['occurred_at']),
-        voided: r['voided'] == true,
-        voidReason: _str(r['void_reason']),
-      );
+    id: r['id'] as String,
+    senderName: (r['sender_name'] ?? '') as String,
+    senderPhone: _str(r['sender_phone']),
+    amount: Money.fromDecimal(_num(r['amount'])),
+    note: _str(r['note']),
+    occurredAt: _date(r['occurred_at']),
+    voided: r['voided'] == true,
+    voidReason: _str(r['void_reason']),
+  );
 
   final String id;
   final String senderName;
@@ -316,7 +317,13 @@ final class Snapshot {
     return map;
   }();
 
-  late final Map<String, LedgerTx> txById = {for (final t in transactions) t.id: t};
-  late final Map<String, Product> productById = {for (final p in products) p.id: p};
-  late final Map<String, Customer> customerById = {for (final c in customers) c.id: c};
+  late final Map<String, LedgerTx> txById = {
+    for (final t in transactions) t.id: t,
+  };
+  late final Map<String, Product> productById = {
+    for (final p in products) p.id: p,
+  };
+  late final Map<String, Customer> customerById = {
+    for (final c in customers) c.id: c,
+  };
 }

@@ -22,16 +22,16 @@ final class Period {
   }
 
   static Period thisMonth(DateTime now) => Period(
-        DateTime(now.year, now.month),
-        DateTime(now.year, now.month + 1),
-        'هذا الشهر',
-      );
+    DateTime(now.year, now.month),
+    DateTime(now.year, now.month + 1),
+    'هذا الشهر',
+  );
 
   static Period custom(DateTime from, DateTime to) => Period(
-        dayStart(from),
-        dayStart(to).add(const Duration(days: 1)),
-        '${formatDate(from)} → ${formatDate(to)}',
-      );
+    dayStart(from),
+    dayStart(to).add(const Duration(days: 1)),
+    '${formatDate(from)} → ${formatDate(to)}',
+  );
 
   static Period all() => Period(DateTime(2000), DateTime(2100), 'كل الفترات');
 }
@@ -48,9 +48,9 @@ Money customerBalance(Customer c, Iterable<LedgerTx> txs) {
 }
 
 Map<String, Money> allBalances(Snapshot s) => {
-      for (final c in s.customers)
-        c.id: customerBalance(c, s.txByCustomer[c.id] ?? const []),
-    };
+  for (final c in s.customers)
+    c.id: customerBalance(c, s.txByCustomer[c.id] ?? const []),
+};
 
 /// Legacy cash rule: payments + incoming transfers − purchases − expenses.
 /// Opening cash is intentionally NOT included (same as legacy).
@@ -147,7 +147,8 @@ Metrics computeMetrics(Snapshot s, Period p) {
 
   var collected = const Money.zero();
   for (final t in s.transactions) {
-    if (t.isPayment && !t.voided && p.contains(t.occurredAt)) collected += t.amount;
+    if (t.isPayment && !t.voided && p.contains(t.occurredAt))
+      collected += t.amount;
   }
   var transfers = const Money.zero();
   for (final t in s.transfers) {
