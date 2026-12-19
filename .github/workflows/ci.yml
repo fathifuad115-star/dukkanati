@@ -31,7 +31,7 @@ jobs:
         run: flutter pub get
       # Mandatory. If it fails on the first run, run the "Format code" workflow once (or `dart format .` locally) and commit.
       - name: Format check
-        run: dart format --output=none --set-exit-code .
+        run: dart format --output=none --set-exit-if-changed .
       - name: Static analysis (warnings and errors fail the build)
         run: flutter analyze --no-fatal-infos
       - name: Tests
