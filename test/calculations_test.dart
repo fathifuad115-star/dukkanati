@@ -241,10 +241,10 @@ void main() {
       expect(metrics.receivables.cents, 15500);
       expect(totalReceivables(balances).cents, 15500);
       expect(report.summary.last.value, formatMoney(metrics.receivables));
-      expect(
-        report.rows.map((row) => row.first).toSet(),
-        {'زبون active-positive', 'زبون archived-positive'},
-      );
+      expect(report.rows.map((row) => row.first).toSet(), {
+        'زبون active-positive',
+        'زبون archived-positive',
+      });
       expect(
         customerBalance(
           balances.customerById['archived-positive']!,
