@@ -9,8 +9,11 @@ void main() {
     expect(normalizedSmsRecipient('++972 59 123 4567'), isNull);
   });
 
-  test('SMS recipient normalization keeps a valid local or international number', () {
-    expect(normalizedSmsRecipient('059-123-4567'), '0591234567');
-    expect(normalizedSmsRecipient('+972 (59) 123-4567'), '+972591234567');
-  });
+  test(
+    'SMS recipient normalization keeps a valid local or international number',
+    () {
+      expect(normalizedSmsRecipient('059-123-4567'), '0591234567');
+      expect(normalizedSmsRecipient('+972 (59) 123-4567'), '+972591234567');
+    },
+  );
 }

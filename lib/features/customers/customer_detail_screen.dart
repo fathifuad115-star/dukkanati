@@ -575,12 +575,15 @@ class CustomerDetailScreen extends StatelessWidget {
                   onPressed: !whatsapp && !canSms
                       ? null
                       : () async {
-                    final ok = whatsapp
-                        ? await openWhatsApp(customer.phone, controller.text)
-                        : await openSms(customer.phone, controller.text);
-                    if (!ctx.mounted) return;
-                    if (!ok) snack(ctx, 'تعذّر فتح التطبيق', error: true);
-                  },
+                          final ok = whatsapp
+                              ? await openWhatsApp(
+                                  customer.phone,
+                                  controller.text,
+                                )
+                              : await openSms(customer.phone, controller.text);
+                          if (!ctx.mounted) return;
+                          if (!ok) snack(ctx, 'تعذّر فتح التطبيق', error: true);
+                        },
                   icon: Icon(whatsapp ? Icons.chat : Icons.sms),
                   label: Text(
                     whatsapp
