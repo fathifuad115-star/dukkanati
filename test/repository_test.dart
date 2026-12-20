@@ -40,10 +40,7 @@ void main() {
       ]);
 
       expect(remote.executed, isEmpty);
-      expect(
-        (await repo.outbox('u1')).map((e) => e.id),
-        ['save-1', 'save-2'],
-      );
+      expect((await repo.outbox('u1')).map((e) => e.id), ['save-1', 'save-2']);
     },
   );
 
