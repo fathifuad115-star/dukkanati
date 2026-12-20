@@ -52,6 +52,17 @@ Map<String, Money> allBalances(Snapshot s) => {
     c.id: customerBalance(c, s.txByCustomer[c.id] ?? const []),
 };
 
+/// Current store receivables: sum positive balances for all customers,
+/// including archived customers whose historical debt remains outstanding.
+Money totalReceivables(Snapshot s) {
+  final balances = allBalances(s);
+  var total = const Money.zero();
+  for (final balance in balances.values) {
+    if (balance.isPositive) total += balance;
+  }
+  return total;
+}
+
 /// Legacy cash rule: payments + incoming transfers − purchases − expenses.
 /// Opening cash is intentionally NOT included (same as legacy).
 Money cashBalance(Snapshot s) {
@@ -165,13 +176,7 @@ Metrics computeMetrics(Snapshot s, Period p) {
     }
   }
 
-  var receivables = const Money.zero();
-  final balances = allBalances(s);
-  for (final customer in s.customers) {
-    if (customer.archived) continue;
-    final balance = balances[customer.id] ?? const Money.zero();
-    if (balance.isPositive) receivables += balance;
-  }
+  final receivables = totalReceivables(s);
   var inventoryValue = const Money.zero();
   for (final pr in s.products) {
     if (pr.active) inventoryValue += pr.stockValue;

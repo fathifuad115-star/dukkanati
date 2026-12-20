@@ -1,4 +1,6 @@
+import 'package:dukkanati/core/format.dart';
 import 'package:dukkanati/domain/calculations.dart';
+import 'package:dukkanati/domain/reports.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
@@ -157,26 +159,112 @@ void main() {
       expect(m.inventoryValue.cents, 4100); // 10*4 + 1*1
       expect(m.lowStock.map((p) => p.id), ['p2']);
     });
-    test('receivables exclude archived customers and retain their history', () {
-      final archived = snapshotOf(
+    test('dashboard and debt report include positive archived balances', () {
+      final balances = snapshotOf(
         customers: [
-          cust('active', 100),
-          {...cust('archived', 900), 'deleted': true},
+          cust('active-positive', 100),
+          {...cust('archived-positive', 50), 'deleted': true},
+          {...cust('archived-zero', 25), 'deleted': true},
+          {...cust('archived-negative', 10), 'deleted': true},
         ],
         transactions: [
-          tx('active-debt', 'active', 'debt', 50, '2026-05-10T10:00:00Z'),
-          tx('archived-debt', 'archived', 'debt', 70, '2026-05-11T10:00:00Z'),
+          tx(
+            'active-debt',
+            'active-positive',
+            'debt',
+            20,
+            '2026-05-10T10:00:00Z',
+          ),
+          tx(
+            'active-payment',
+            'active-positive',
+            'payment',
+            5,
+            '2026-05-10T10:00:00Z',
+          ),
+          tx(
+            'archived-positive-debt',
+            'archived-positive',
+            'debt',
+            10,
+            '2026-05-10T10:00:00Z',
+          ),
+          tx(
+            'archived-positive-payment',
+            'archived-positive',
+            'payment',
+            20,
+            '2026-05-10T10:00:00Z',
+          ),
+          tx(
+            'archived-zero-debt',
+            'archived-zero',
+            'debt',
+            5,
+            '2026-05-10T10:00:00Z',
+          ),
+          tx(
+            'archived-zero-payment',
+            'archived-zero',
+            'payment',
+            30,
+            '2026-05-10T10:00:00Z',
+          ),
+          tx(
+            'archived-negative-payment',
+            'archived-negative',
+            'payment',
+            20,
+            '2026-05-10T10:00:00Z',
+          ),
+          tx(
+            'cancelled-debit',
+            'archived-positive',
+            'debt',
+            900,
+            '2026-05-10T10:00:00Z',
+            voided: true,
+          ),
+          tx(
+            'cancelled-payment',
+            'archived-positive',
+            'payment',
+            800,
+            '2026-05-10T10:00:00Z',
+            voided: true,
+          ),
         ],
       );
-      final metrics = computeMetrics(archived, p);
+      final metrics = computeMetrics(balances, p);
+      final report = buildReport(ReportKind.debts, balances, p);
 
-      expect(metrics.receivables.cents, 15000);
+      expect(metrics.receivables.cents, 15500);
+      expect(totalReceivables(balances).cents, 15500);
+      expect(report.summary.last.value, formatMoney(metrics.receivables));
+      expect(report.rows.map((row) => row.first).toSet(), {
+        'زبون active-positive',
+        'زبون archived-positive',
+      });
       expect(
         customerBalance(
-          archived.customers.last,
-          archived.txByCustomer['archived']!,
+          balances.customerById['archived-positive']!,
+          balances.txByCustomer['archived-positive']!,
         ).cents,
-        97000,
+        4000,
+      );
+      expect(
+        customerBalance(
+          balances.customerById['archived-zero']!,
+          balances.txByCustomer['archived-zero']!,
+        ).cents,
+        0,
+      );
+      expect(
+        customerBalance(
+          balances.customerById['archived-negative']!,
+          balances.txByCustomer['archived-negative']!,
+        ).cents,
+        -1000,
       );
     });
     test('legacy cash rule: payments + transfers - purchases - expenses', () {

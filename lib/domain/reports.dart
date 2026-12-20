@@ -107,10 +107,7 @@ ReportData buildReport(ReportKind kind, Snapshot s, Period p) {
         final list =
             s.customers.where((c) => balances[c.id]!.isPositive).toList()
               ..sort((a, b) => balances[b.id]!.compareTo(balances[a.id]!));
-        var total = const Money.zero();
-        for (final c in list) {
-          total += balances[c.id]!;
-        }
+        final total = totalReceivables(s);
         return ReportData(
           title: 'تقرير ديون الزبائن (الرصيد الحالي)',
           summary: [
