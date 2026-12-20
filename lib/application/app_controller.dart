@@ -55,6 +55,7 @@ final class AppController extends ChangeNotifier {
   bool offline = false;
   ThemeMode themeMode = ThemeMode.system;
   bool ready = false;
+  bool hasTrustedSnapshot = false;
 
   StreamSubscription<AuthState>? _authSub;
   Timer? _timer;
@@ -70,15 +71,22 @@ final class AppController extends ChangeNotifier {
       outbox.where((e) => e.status != OutboxStatus.pending).length;
 
   Future<void> init() async {
-    final saved = await repo.local.readCache('pref:theme');
-    themeMode = ThemeMode.values.firstWhere(
-      (m) => m.name == saved,
-      orElse: () => ThemeMode.system,
-    );
+    try {
+      final saved = await repo.local.readCache('pref:theme');
+      themeMode = ThemeMode.values.firstWhere(
+        (m) => m.name == saved,
+        orElse: () => ThemeMode.system,
+      );
+    } catch (_) {
+      // Theme is optional; a local store read failure must not block startup.
+    }
     _authSub = client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut) {
         snapshot = Snapshot.empty();
+        hasTrustedSnapshot = false;
         outbox = const [];
+        offline = false;
+        loadError = null;
         notifyListeners();
       }
     });
@@ -98,11 +106,29 @@ final class AppController extends ChangeNotifier {
   }
 
   Future<void> _enterSession() async {
-    final cached = await repo.loadCached(owner);
-    if (cached != null) snapshot = cached;
-    outbox = await repo.outbox(owner);
+    final sessionOwner = owner;
+    snapshot = Snapshot.empty();
+    hasTrustedSnapshot = false;
+    offline = false;
+    loadError = null;
+    try {
+      final cached = await repo.loadCached(sessionOwner);
+      if (cached != null) {
+        snapshot = cached;
+        hasTrustedSnapshot = true;
+      }
+    } catch (e) {
+      loadError = describeError(e);
+    }
+    try {
+      outbox = await repo.outbox(sessionOwner);
+    } catch (e) {
+      loadError ??= describeError(e);
+    }
     notifyListeners();
-    await sync();
+    // Show a valid local snapshot immediately; wait behind the startup gate
+    // until a remote snapshot is confirmed when no usable cache exists.
+    unawaited(sync());
   }
 
   // ---------------------------------------------------------------- auth
@@ -154,7 +180,10 @@ final class AppController extends ChangeNotifier {
       }
     }
     snapshot = Snapshot.empty();
+    hasTrustedSnapshot = false;
     outbox = const [];
+    offline = false;
+    loadError = null;
     notifyListeners();
   }
 
@@ -174,6 +203,7 @@ final class AppController extends ChangeNotifier {
       outbox = await repo.outbox(owner);
       if (!res.offline) {
         snapshot = await _refreshFlight.run(() => repo.refresh(owner));
+        hasTrustedSnapshot = true;
         loadError = null;
       }
     } catch (e) {

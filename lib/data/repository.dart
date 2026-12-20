@@ -36,17 +36,23 @@ final class LedgerRepository {
   Future<Snapshot?> loadCached(String owner) async {
     final text = await local.readCache(_cacheKey(owner));
     if (text == null) return null;
-    final decoded = jsonDecode(text) as Map<String, dynamic>;
-    final raw = <String, List<Map<String, dynamic>>>{
-      for (final e in (decoded['tables'] as Map<String, dynamic>).entries)
-        e.key: List<Map<String, dynamic>>.from(
-          (e.value as List).map((x) => Map<String, dynamic>.from(x as Map)),
-        ),
-    };
-    return Snapshot.fromRaw(
-      raw,
-      syncedAt: DateTime.tryParse((decoded['at'] ?? '') as String),
-    );
+    try {
+      final decoded = jsonDecode(text) as Map<String, dynamic>;
+      final raw = <String, List<Map<String, dynamic>>>{
+        for (final e in (decoded['tables'] as Map<String, dynamic>).entries)
+          e.key: List<Map<String, dynamic>>.from(
+            (e.value as List).map((x) => Map<String, dynamic>.from(x as Map)),
+          ),
+      };
+      return Snapshot.fromRaw(
+        raw,
+        syncedAt: DateTime.tryParse((decoded['at'] ?? '') as String),
+      );
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    }
   }
 
   /// Pulls fresh data and refreshes the cache. Throws on network/server failure.

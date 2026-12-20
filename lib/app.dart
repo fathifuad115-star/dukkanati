@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'application/app_controller.dart';
 import 'core/config.dart';
 import 'core/theme.dart';
+import 'features/auth/initial_data_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_shell.dart';
 
@@ -82,6 +83,14 @@ class _AuthGate extends StatelessWidget {
     final c = AppScope.of(context);
     if (!c.signedIn) {
       return LoginScreen(onSignIn: c.signIn, onReset: c.sendPasswordReset);
+    }
+    if (!c.hasTrustedSnapshot) {
+      return InitialDataScreen(
+        loading: c.loading,
+        offline: c.offline,
+        error: c.loadError,
+        onRetry: c.sync,
+      );
     }
     return const HomeShell();
   }

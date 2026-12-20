@@ -50,6 +50,7 @@ class InMemoryLocal implements LocalPort {
 class FakeRemote implements RemotePort {
   final List<String> executed = [];
   Object? Function(String op, Map<String, dynamic> payload)? failWith;
+  Object? pullFailure;
   RawTables tables = {};
 
   @override
@@ -60,7 +61,10 @@ class FakeRemote implements RemotePort {
   }
 
   @override
-  Future<RawTables> pullAll(String owner) async => tables;
+  Future<RawTables> pullAll(String owner) async {
+    if (pullFailure case final error?) throw error;
+    return tables;
+  }
 }
 
 OutboxEntry entry(String id, String group, String op, {String owner = 'u1'}) =>
