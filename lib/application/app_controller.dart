@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/errors.dart';
 import '../core/money.dart';
+import '../core/single_flight.dart';
 import '../data/ports.dart';
 import '../data/remote_gateway.dart';
 import '../data/repository.dart';
@@ -57,6 +58,8 @@ final class AppController extends ChangeNotifier {
 
   StreamSubscription<AuthState>? _authSub;
   Timer? _timer;
+  final SingleFlight<void> _syncFlight = SingleFlight<void>();
+  final SingleFlight<Snapshot> _refreshFlight = SingleFlight<Snapshot>();
 
   User? get user => client.auth.currentUser;
   String get owner => user!.id;
@@ -157,8 +160,12 @@ final class AppController extends ChangeNotifier {
 
   // ---------------------------------------------------------------- sync
 
-  Future<void> sync() async {
-    if (!signedIn) return;
+  Future<void> sync() {
+    if (!signedIn) return Future<void>.value();
+    return _syncFlight.run(_syncOnce);
+  }
+
+  Future<void> _syncOnce() async {
     loading = true;
     notifyListeners();
     try {
@@ -166,7 +173,7 @@ final class AppController extends ChangeNotifier {
       offline = res.offline;
       outbox = await repo.outbox(owner);
       if (!res.offline) {
-        snapshot = await repo.refresh(owner);
+        snapshot = await _refreshFlight.run(() => repo.refresh(owner));
         loadError = null;
       }
     } catch (e) {
@@ -242,7 +249,7 @@ final class AppController extends ChangeNotifier {
     }
     offline = false;
     try {
-      snapshot = await repo.refresh(owner);
+      snapshot = await _refreshFlight.run(() => repo.refresh(owner));
     } catch (_) {
       /* data is saved; the next refresh will catch up */
     }
