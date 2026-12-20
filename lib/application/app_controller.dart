@@ -249,7 +249,7 @@ final class AppController extends ChangeNotifier {
     label: label,
   );
 
-  /// Queue → try to send → report honestly what state the operation is in.
+  /// Persist locally first; ordinary saves then sync in the background.
   Future<SubmitOutcome> _submit(
     List<OutboxEntry> entries, {
     bool waitForSync = false,

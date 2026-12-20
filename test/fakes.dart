@@ -5,9 +5,11 @@ class InMemoryLocal implements LocalPort {
   final List<OutboxEntry> _entries = [];
   final Map<String, String> _cache = {};
   int _seq = 0;
+  Object? enqueueFailure;
 
   @override
   Future<void> enqueueAll(List<OutboxEntry> entries) async {
+    if (enqueueFailure case final error?) throw error;
     for (final e in entries) {
       if (_entries.any((x) => x.id == e.id)) continue;
       _entries.add(

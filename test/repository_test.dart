@@ -48,6 +48,20 @@ void main() {
   );
 
   test(
+    'enqueue failure is propagated and nothing is reported as queued',
+    () async {
+      local.enqueueFailure = StateError('local write failed');
+
+      await expectLater(
+        repo.enqueue([entry('not-saved', 'group', 'insert_customer')]),
+        throwsA(isA<StateError>()),
+      );
+      expect(await repo.outbox('u1'), isEmpty);
+      expect(remote.executed, isEmpty);
+    },
+  );
+
+  test(
     'network failure keeps operations pending (never marks them synced)',
     () async {
       remote.failWith = (_, __) =>
