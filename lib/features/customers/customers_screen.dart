@@ -55,7 +55,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
     }
     final balances = _balances;
     final q = _query.trim().toLowerCase();
-    if (!identical(_listSnapshot, s) || _listQuery != q || _listFilter != _filter) {
+    if (!identical(_listSnapshot, s) ||
+        _listQuery != q ||
+        _listFilter != _filter) {
       _listSnapshot = s;
       _listQuery = q;
       _listFilter = _filter;
