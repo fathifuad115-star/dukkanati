@@ -41,9 +41,7 @@ final class LedgerRepository {
   }
 
   Future<({RawTables tables, DateTime? syncedAt, String? baseAt})?>
-  _readCachedRaw(
-    String owner,
-  ) async {
+  _readCachedRaw(String owner) async {
     final text = await local.readCache(_cacheKey(owner));
     if (text == null) return null;
     try {
@@ -138,9 +136,7 @@ final class LedgerRepository {
       try {
         final oldDelta = jsonDecode(deltaText) as Map<String, dynamic>;
         if (oldDelta['base_at'] == cached.baseAt) {
-          deltas.addAll(
-            Map<String, dynamic>.from(oldDelta['tables'] as Map),
-          );
+          deltas.addAll(Map<String, dynamic>.from(oldDelta['tables'] as Map));
         }
       } on FormatException {
         // Rebuild the small overlay from the confirmed tables below.
@@ -156,10 +152,7 @@ final class LedgerRepository {
     }
     await local.writeCache(
       _deltaCacheKey(owner),
-      jsonEncode({
-        'base_at': cached.baseAt,
-        'tables': deltas,
-      }),
+      jsonEncode({'base_at': cached.baseAt, 'tables': deltas}),
     );
     return Snapshot.fromRaw(cached.tables, syncedAt: now);
   }

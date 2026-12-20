@@ -211,7 +211,9 @@ final class AppController extends ChangeNotifier {
       // ordered group. Refresh those confirmed writes even then; if the pull
       // also fails, retain a full refresh request for the next sync attempt.
       if ((refreshAll && !res.offline) || res.synced > 0) {
-        final tables = refreshAll ? null : _confirmedTables(beforeFlush, outbox);
+        final tables = refreshAll
+            ? null
+            : _confirmedTables(beforeFlush, outbox);
         snapshot = await _refreshFlight.run(
           () => tables == null
               ? repo.refresh(owner)
@@ -236,7 +238,9 @@ final class AppController extends ChangeNotifier {
   ) {
     final remainingIds = after.map((entry) => entry.id).toSet();
     final tables = <String>{};
-    for (final entry in before.where((entry) => !remainingIds.contains(entry.id))) {
+    for (final entry in before.where(
+      (entry) => !remainingIds.contains(entry.id),
+    )) {
       final affected = tablesForSyncOperation(entry.op);
       if (affected == null) return null;
       tables.addAll(affected);
