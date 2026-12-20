@@ -166,8 +166,11 @@ Metrics computeMetrics(Snapshot s, Period p) {
   }
 
   var receivables = const Money.zero();
-  for (final b in allBalances(s).values) {
-    if (b.isPositive) receivables += b;
+  final balances = allBalances(s);
+  for (final customer in s.customers) {
+    if (customer.archived) continue;
+    final balance = balances[customer.id] ?? const Money.zero();
+    if (balance.isPositive) receivables += balance;
   }
   var inventoryValue = const Money.zero();
   for (final pr in s.products) {

@@ -41,6 +41,25 @@ void main() {
     );
   });
 
+  test('archived customer balance retains history', () {
+    final s = snapshotOf(
+      customers: [
+        {...cust('archived', 100), 'deleted': true},
+      ],
+      transactions: [
+        tx('debt', 'archived', 'debt', 50, '2026-01-02T10:00:00Z'),
+      ],
+    );
+
+    expect(
+      customerBalance(
+        s.customers.single,
+        s.txByCustomer['archived']!,
+      ).cents,
+      15000,
+    );
+  });
+
   group('metrics keep revenue, cash and profit separate', () {
     final s = snapshotOf(
       customers: [cust('c1', 0)],
@@ -136,10 +155,32 @@ void main() {
       expect(m.purchases.cents, 8000);
       expect(m.expenses.cents, 500);
     });
-    test('receivables, inventory value, low stock', () {
+    test('receivables, inventory value and low stock', () {
       expect(m.receivables.cents, 7500);
       expect(m.inventoryValue.cents, 4100); // 10*4 + 1*1
       expect(m.lowStock.map((p) => p.id), ['p2']);
+    });
+    test('receivables exclude archived customers and retain their history', () {
+      final archived = snapshotOf(
+        customers: [
+          cust('active', 100),
+          {...cust('archived', 900), 'deleted': true},
+        ],
+        transactions: [
+          tx('active-debt', 'active', 'debt', 50, '2026-05-10T10:00:00Z'),
+          tx('archived-debt', 'archived', 'debt', 70, '2026-05-11T10:00:00Z'),
+        ],
+      );
+      final metrics = computeMetrics(archived, p);
+
+      expect(metrics.receivables.cents, 15000);
+      expect(
+        customerBalance(
+          archived.customers.last,
+          archived.txByCustomer['archived']!,
+        ).cents,
+        97000,
+      );
     });
     test('legacy cash rule: payments + transfers - purchases - expenses', () {
       expect(cashBalance(s).cents, 2500 + 1000 - 8000 - 500);
