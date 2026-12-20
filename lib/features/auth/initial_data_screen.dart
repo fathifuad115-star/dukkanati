@@ -17,7 +17,8 @@ class InitialDataScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final message = error ??
+    final message =
+        error ??
         (offline
             ? 'تعذّر تحميل بيانات المتجر. تحقق من الاتصال ثم أعد المحاولة.'
             : 'جارٍ تحميل بيانات المتجر…');
@@ -29,8 +30,7 @@ class InitialDataScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (loading && error == null)
-                  const CircularProgressIndicator(),
+                if (loading && error == null) const CircularProgressIndicator(),
                 const SizedBox(height: 16),
                 Text(message, textAlign: TextAlign.center),
                 if (!loading || error != null) ...[

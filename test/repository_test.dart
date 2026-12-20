@@ -213,7 +213,12 @@ void main() {
 
     remote.tables = {
       'customers': [
-        {'id': 'c1', 'name': 'Customer', 'opening_balance': 0, 'deleted': false},
+        {
+          'id': 'c1',
+          'name': 'Customer',
+          'opening_balance': 0,
+          'deleted': false,
+        },
       ],
     };
     await repo.refresh('u1');
@@ -221,48 +226,55 @@ void main() {
     expect((await repo.loadCached('u1'))?.customers.single.id, 'c1');
   });
 
-  test('failed remote refresh leaves pending outbox operations intact', () async {
-    await repo.enqueue([entry('pending-1', 'g1', 'insert_transaction')]);
-    remote.pullFailure = Exception('SocketException: Failed host lookup');
+  test(
+    'failed remote refresh leaves pending outbox operations intact',
+    () async {
+      await repo.enqueue([entry('pending-1', 'g1', 'insert_transaction')]);
+      remote.pullFailure = Exception('SocketException: Failed host lookup');
 
-    await expectLater(repo.refresh('u1'), throwsException);
+      await expectLater(repo.refresh('u1'), throwsException);
 
-    final pending = await repo.outbox('u1');
-    expect(pending.single.id, 'pending-1');
-    expect(pending.single.status, OutboxStatus.pending);
-  });
+      final pending = await repo.outbox('u1');
+      expect(pending.single.id, 'pending-1');
+      expect(pending.single.status, OutboxStatus.pending);
+    },
+  );
 
-  test('cache round-trip preserves calculated metrics for the same data', () async {
-    remote.tables = {
-      'customers': [
-        {'id': 'c1', 'name': 'Customer', 'opening_balance': 10, 'deleted': false},
-      ],
-      'transactions': [
-        {
-          'id': 't1',
-          'customer_id': 'c1',
-          'type': 'payment',
-          'amount': 3,
-          'occurred_at': '2026-05-10T10:00:00Z',
-          'voided': false,
-        },
-      ],
-    };
-    final fresh = await repo.refresh('u1');
-    final cached = (await repo.loadCached('u1'))!;
-    const period = Period(
-      DateTime(2026, 1, 1),
-      DateTime(2027, 1, 1),
-      'all',
-    );
+  test(
+    'cache round-trip preserves calculated metrics for the same data',
+    () async {
+      remote.tables = {
+        'customers': [
+          {
+            'id': 'c1',
+            'name': 'Customer',
+            'opening_balance': 10,
+            'deleted': false,
+          },
+        ],
+        'transactions': [
+          {
+            'id': 't1',
+            'customer_id': 'c1',
+            'type': 'payment',
+            'amount': 3,
+            'occurred_at': '2026-05-10T10:00:00Z',
+            'voided': false,
+          },
+        ],
+      };
+      final fresh = await repo.refresh('u1');
+      final cached = (await repo.loadCached('u1'))!;
+      const period = Period(DateTime(2026, 1, 1), DateTime(2027, 1, 1), 'all');
 
-    expect(
-      computeMetrics(cached, period).cashCollected.cents,
-      computeMetrics(fresh, period).cashCollected.cents,
-    );
-    expect(
-      computeMetrics(cached, period).receivables.cents,
-      computeMetrics(fresh, period).receivables.cents,
-    );
-  });
+      expect(
+        computeMetrics(cached, period).cashCollected.cents,
+        computeMetrics(fresh, period).cashCollected.cents,
+      );
+      expect(
+        computeMetrics(cached, period).receivables.cents,
+        computeMetrics(fresh, period).receivables.cents,
+      );
+    },
+  );
 }
