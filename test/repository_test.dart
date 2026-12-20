@@ -226,6 +226,79 @@ void main() {
     expect(await repo.loadCached('other-user'), isNull);
   });
 
+  test('targeted refresh updates requested cached table and keeps the rest', () async {
+    remote.tables = {
+      'customers': [
+        {'id': 'c1', 'name': 'Before', 'opening_balance': 0, 'deleted': false},
+      ],
+      'products': [
+        {'id': 'p1', 'name': 'Product', 'sale_price': 4, 'qty_on_hand': 3},
+      ],
+    };
+    await repo.refresh('u1');
+    remote.tables['customers'] = [
+      {'id': 'c1', 'name': 'After', 'opening_balance': 0, 'deleted': false},
+    ];
+
+    final updated = await repo.refreshTables('u1', {'customers'});
+    final cached = (await repo.loadCached('u1'))!;
+
+    expect(remote.fullPulls, 1);
+    expect(remote.tablePulls, [<String>{'customers'}]);
+    expect(updated.customers.single.name, 'After');
+    expect(cached.customers.single.name, 'After');
+    expect(cached.products.single.name, 'Product');
+  });
+
+  test('targeted refresh falls back to full pull without a complete cache', () async {
+    remote.tables = {
+      'customers': [
+        {'id': 'c1', 'name': 'Customer', 'opening_balance': 0, 'deleted': false},
+      ],
+    };
+
+    final snapshot = await repo.refreshTables('u1', {'customers'});
+
+    expect(remote.fullPulls, 1);
+    expect(remote.tablePulls, isEmpty);
+    expect(snapshot.customers.single.id, 'c1');
+  });
+
+  test('targeted refreshes compose and a full refresh replaces the overlay', () async {
+    remote.tables = {
+      'customers': [
+        {'id': 'c1', 'name': 'Customer 1', 'opening_balance': 0, 'deleted': false},
+      ],
+      'products': [
+        {'id': 'p1', 'name': 'Product 1', 'sale_price': 4, 'qty_on_hand': 3},
+      ],
+    };
+    await repo.refresh('u1');
+
+    remote.tables['customers'] = [
+      {'id': 'c1', 'name': 'Updated customer', 'opening_balance': 0, 'deleted': false},
+    ];
+    await repo.refreshTables('u1', {'customers'});
+
+    remote.tables['products'] = [
+      {'id': 'p1', 'name': 'Updated product', 'sale_price': 4, 'qty_on_hand': 3},
+    ];
+    await repo.refreshTables('u1', {'products'});
+
+    final composed = (await repo.loadCached('u1'))!;
+    expect(composed.customers.single.name, 'Updated customer');
+    expect(composed.products.single.name, 'Updated product');
+
+    remote.tables['customers'] = [
+      {'id': 'c1', 'name': 'Full refresh customer', 'opening_balance': 0, 'deleted': false},
+    ];
+    await repo.refresh('u1');
+
+    final replaced = (await repo.loadCached('u1'))!;
+    expect(replaced.customers.single.name, 'Full refresh customer');
+    expect(replaced.products.single.name, 'Updated product');
+  });
+
   test('a valid empty cache is a trusted empty snapshot', () async {
     await repo.refresh('u1');
 

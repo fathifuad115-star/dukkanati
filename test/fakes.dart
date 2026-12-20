@@ -51,6 +51,8 @@ class InMemoryLocal implements LocalPort {
 
 class FakeRemote implements RemotePort {
   final List<String> executed = [];
+  final List<Set<String>> tablePulls = [];
+  int fullPulls = 0;
   Object? Function(String op, Map<String, dynamic> payload)? failWith;
   Object? pullFailure;
   RawTables tables = {};
@@ -64,8 +66,16 @@ class FakeRemote implements RemotePort {
 
   @override
   Future<RawTables> pullAll(String owner) async {
+    fullPulls++;
     if (pullFailure case final error?) throw error;
     return tables;
+  }
+
+  @override
+  Future<RawTables> pullTables(String owner, Set<String> requested) async {
+    tablePulls.add(Set<String>.of(requested));
+    if (pullFailure case final error?) throw error;
+    return {for (final table in requested) table: tables[table] ?? []};
   }
 }
 

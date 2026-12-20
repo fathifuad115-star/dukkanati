@@ -11,6 +11,7 @@ import '../core/single_flight.dart';
 import '../data/ports.dart';
 import '../data/remote_gateway.dart';
 import '../data/repository.dart';
+import '../data/sync_scope.dart';
 import '../domain/models.dart';
 import '../domain/statement.dart';
 
@@ -61,6 +62,7 @@ final class AppController extends ChangeNotifier {
   Timer? _timer;
   final SingleFlight<void> _syncFlight = SingleFlight<void>();
   final SingleFlight<Snapshot> _refreshFlight = SingleFlight<Snapshot>();
+  bool _fullRefreshRequested = false;
 
   User? get user => client.auth.currentUser;
   String get owner => user!.id;
@@ -189,30 +191,57 @@ final class AppController extends ChangeNotifier {
 
   // ---------------------------------------------------------------- sync
 
-  Future<void> sync() {
+  Future<void> sync({bool refreshAll = true}) {
     if (!signedIn) return Future<void>.value();
+    _fullRefreshRequested |= refreshAll;
     return _syncFlight.run(_syncOnce);
   }
 
   Future<void> _syncOnce() async {
+    final refreshAll = _fullRefreshRequested;
+    _fullRefreshRequested = false;
     loading = true;
     notifyListeners();
     try {
+      final beforeFlush = await repo.outbox(owner);
       final res = await repo.flush(owner);
       offline = res.offline;
       outbox = await repo.outbox(owner);
-      if (!res.offline) {
-        snapshot = await _refreshFlight.run(() => repo.refresh(owner));
+      // A successful write may precede a later offline failure in the same
+      // ordered group. Refresh those confirmed writes even then; if the pull
+      // also fails, retain a full refresh request for the next sync attempt.
+      if ((refreshAll && !res.offline) || res.synced > 0) {
+        final tables = refreshAll ? null : _confirmedTables(beforeFlush, outbox);
+        snapshot = await _refreshFlight.run(
+          () => tables == null
+              ? repo.refresh(owner)
+              : repo.refreshTables(owner, tables),
+        );
         hasTrustedSnapshot = true;
         loadError = null;
       }
     } catch (e) {
+      _fullRefreshRequested = true;
       offline = isNetworkError(e);
       loadError = offline ? null : describeError(e);
     } finally {
       loading = false;
       notifyListeners();
     }
+  }
+
+  Set<String>? _confirmedTables(
+    List<OutboxEntry> before,
+    List<OutboxEntry> after,
+  ) {
+    final remainingIds = after.map((entry) => entry.id).toSet();
+    final tables = <String>{};
+    for (final entry in before.where((entry) => !remainingIds.contains(entry.id))) {
+      final affected = tablesForSyncOperation(entry.op);
+      if (affected == null) return null;
+      tables.addAll(affected);
+    }
+    return tables.isEmpty ? null : tables;
   }
 
   Future<void> retryOutbox(String id) async {
@@ -262,7 +291,7 @@ final class AppController extends ChangeNotifier {
     outbox = await repo.outbox(owner);
     notifyListeners();
     if (!waitForSync) {
-      unawaited(sync());
+      unawaited(sync(refreshAll: false));
       return const SubmitOutcome(
         SubmitKind.queued,
         'حُفظت محليًا ويجري إرسالها عند توفر الاتصال.',
