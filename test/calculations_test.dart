@@ -52,10 +52,7 @@ void main() {
     );
 
     expect(
-      customerBalance(
-        s.customers.single,
-        s.txByCustomer['archived']!,
-      ).cents,
+      customerBalance(s.customers.single, s.txByCustomer['archived']!).cents,
       15000,
     );
   });
