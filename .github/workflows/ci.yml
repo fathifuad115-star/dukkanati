@@ -32,8 +32,8 @@ jobs:
       # Mandatory. If it fails on the first run, run the "Format code" workflow once (or `dart format .` locally) and commit.
       - name: Format check
         run: dart format --output=none --set-exit-if-changed .
-      - name: Static analysis (warnings and errors fail the build)
-        run: flutter analyze --no-fatal-infos
+      - name: Static analysis
+        run: flutter analyze
       - name: Tests
         run: flutter test --reporter expanded
 
@@ -92,6 +92,8 @@ jobs:
         run: python3 tool/patch_android.py
       - name: Launcher icons
         run: dart run flutter_launcher_icons
+      - name: Build debug APK
+        run: flutter build apk --debug
       - name: Build release APK
         run: flutter build apk --release
       - name: Show application id
