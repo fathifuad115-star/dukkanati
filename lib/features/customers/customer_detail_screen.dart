@@ -513,6 +513,7 @@ class CustomerDetailScreen extends StatelessWidget {
   }) async {
     final c = AppScope.of(context);
     final store = c.snapshot.storeName;
+    final canSms = normalizedSmsRecipient(customer.phone) != null;
     final controller = TextEditingController(
       text: debtReminderMessage(
         customerName: customer.name,
@@ -571,7 +572,9 @@ class CustomerDetailScreen extends StatelessWidget {
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () async {
+                  onPressed: !whatsapp && !canSms
+                      ? null
+                      : () async {
                     final ok = whatsapp
                         ? await openWhatsApp(customer.phone, controller.text)
                         : await openSms(customer.phone, controller.text);
@@ -579,7 +582,13 @@ class CustomerDetailScreen extends StatelessWidget {
                     if (!ok) snack(ctx, 'تعذّر فتح التطبيق', error: true);
                   },
                   icon: Icon(whatsapp ? Icons.chat : Icons.sms),
-                  label: Text(whatsapp ? 'فتح واتساب' : 'فتح الرسائل'),
+                  label: Text(
+                    whatsapp
+                        ? 'فتح واتساب'
+                        : canSms
+                        ? 'فتح الرسائل'
+                        : 'رقم هاتف غير صالح',
+                  ),
                 ),
               ),
               const SizedBox(width: Gap.s),
