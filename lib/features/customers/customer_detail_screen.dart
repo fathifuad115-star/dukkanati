@@ -83,9 +83,12 @@ class CustomerDetailScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(Gap.m),
-        children: [
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(Gap.m),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,15 +167,38 @@ class CustomerDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: Gap.m),
           Text('سجل الحركات', style: Theme.of(context).textTheme.titleMedium),
+              ]),
+            ),
+          ),
           if (txs.isEmpty)
-            const SizedBox(
-              height: 120,
-              child: EmptyState(
-                icon: Icons.receipt_outlined,
-                title: 'لا توجد حركات',
+            const SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: Gap.m),
+              sliver: SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 120,
+                  child: EmptyState(
+                    icon: Icons.receipt_outlined,
+                    title: 'لا توجد حركات',
+                  ),
+                ),
               ),
             ),
-          for (final t in txs) _TxTile(tx: t, customer: customer),
+          if (txs.isNotEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                Gap.m,
+                0,
+                Gap.m,
+                Gap.m,
+              ),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) =>
+                      _TxTile(tx: txs[index], customer: customer),
+                  childCount: txs.length,
+                ),
+              ),
+            ),
         ],
       ),
     );
