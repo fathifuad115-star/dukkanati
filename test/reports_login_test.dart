@@ -25,9 +25,30 @@ void main() {
         {'id': 'c1', 'name': 'سلمى', 'opening_balance': 0, 'deleted': false},
       ],
       transactions: [
-        {'id': 'a', 'customer_id': 'c1', 'type': 'debt', 'amount': 10, 'occurred_at': '2026-01-10T10:00:00Z', 'voided': false},
-        {'id': 'b', 'customer_id': 'c1', 'type': 'debt', 'amount': 20, 'occurred_at': '2026-01-11T10:00:00Z', 'voided': true},
-        {'id': 'c', 'customer_id': 'c1', 'type': 'payment', 'amount': 5, 'occurred_at': '2026-01-12T10:00:00Z', 'voided': false},
+        {
+          'id': 'a',
+          'customer_id': 'c1',
+          'type': 'debt',
+          'amount': 10,
+          'occurred_at': '2026-01-10T10:00:00Z',
+          'voided': false,
+        },
+        {
+          'id': 'b',
+          'customer_id': 'c1',
+          'type': 'debt',
+          'amount': 20,
+          'occurred_at': '2026-01-11T10:00:00Z',
+          'voided': true,
+        },
+        {
+          'id': 'c',
+          'customer_id': 'c1',
+          'type': 'payment',
+          'amount': 5,
+          'occurred_at': '2026-01-12T10:00:00Z',
+          'voided': false,
+        },
       ],
     );
     final r = buildReport(ReportKind.sales, s, Period.all());
@@ -35,7 +56,8 @@ void main() {
   });
 
   group('LoginScreen', () {
-    Widget host(Future<String?> Function(String, String) onSignIn) => MaterialApp(
+    Widget host(Future<String?> Function(String, String) onSignIn) =>
+        MaterialApp(
           locale: const Locale('ar'),
           theme: buildTheme(Brightness.light),
           home: Directionality(
@@ -44,12 +66,16 @@ void main() {
           ),
         );
 
-    testWidgets('validates empty fields without calling sign-in', (tester) async {
+    testWidgets('validates empty fields without calling sign-in', (
+      tester,
+    ) async {
       var called = 0;
-      await tester.pumpWidget(host((e, p) async {
-        called++;
-        return null;
-      }));
+      await tester.pumpWidget(
+        host((e, p) async {
+          called++;
+          return null;
+        }),
+      );
       await tester.tap(find.text('تسجيل الدخول'));
       await tester.pump();
       expect(find.text('أدخل بريدًا إلكترونيًا صحيحًا'), findsOneWidget);
@@ -58,12 +84,17 @@ void main() {
     });
 
     testWidgets('shows the error returned by sign-in', (tester) async {
-      await tester.pumpWidget(host((e, p) async => 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'));
+      await tester.pumpWidget(
+        host((e, p) async => 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'),
+      );
       await tester.enterText(find.byKey(const Key('email')), 'a@b.com');
       await tester.enterText(find.byKey(const Key('password')), 'secret');
       await tester.tap(find.text('تسجيل الدخول'));
       await tester.pumpAndSettle();
-      expect(find.text('البريد الإلكتروني أو كلمة المرور غير صحيحة.'), findsOneWidget);
+      expect(
+        find.text('البريد الإلكتروني أو كلمة المرور غير صحيحة.'),
+        findsOneWidget,
+      );
     });
   });
 }

@@ -8,7 +8,10 @@ void main() {
     test('exact cents arithmetic', () {
       expect((Money.fromDecimal(0.1) + Money.fromDecimal(0.2)).cents, 30);
       expect(Money.fromDecimal(10.5).timesQuantity(3).cents, 3150);
-      expect(Money.fromDecimal(19.99).timesQuantity(2.5).cents, 4998); // 4997.5 rounds half away
+      expect(
+        Money.fromDecimal(19.99).timesQuantity(2.5).cents,
+        4998,
+      ); // 4997.5 rounds half away
     });
 
     test('parses Arabic digits and separators', () {
@@ -42,7 +45,10 @@ void main() {
     test('formatMoney groups thousands and keeps sign', () {
       expect(formatMoney(const Money(123450), symbol: false), '1,234.50');
       expect(formatMoney(const Money(-5), symbol: false), '-0.05');
-      expect(formatMoney(const Money(100000000), symbol: false), '1,000,000.00');
+      expect(
+        formatMoney(const Money(100000000), symbol: false),
+        '1,000,000.00',
+      );
     });
 
     test('formatQty trims zeros', () {
@@ -66,13 +72,20 @@ void main() {
 
   group('errors', () {
     test('describeError maps stock errors to Arabic with product name', () {
-      final m = describeError(Exception('PostgrestException(message: Insufficient stock for Milk, code: P0001)'));
+      final m = describeError(
+        Exception(
+          'PostgrestException(message: Insufficient stock for Milk, code: P0001)',
+        ),
+      );
       expect(m, contains('Milk'));
       expect(m, contains('المخزون'));
     });
 
     test('network vs auth classification', () {
-      expect(isNetworkError(Exception('SocketException: Failed host lookup')), isTrue);
+      expect(
+        isNetworkError(Exception('SocketException: Failed host lookup')),
+        isTrue,
+      );
       expect(isNetworkError(Exception('Insufficient stock for X')), isFalse);
       expect(isAuthError(Exception('JWT expired')), isTrue);
     });

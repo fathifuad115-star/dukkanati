@@ -31,14 +31,17 @@ String describeError(Object e) {
   if (stock != null) return 'المخزون غير كافٍ للمنتج: ${stock.group(1)}';
   if (s.contains('Customer not found')) return 'الزبون غير موجود أو مؤرشف.';
   if (s.contains('Product not found')) return 'المنتج غير موجود أو مؤرشف.';
-  if (s.contains('entry is immutable')) return 'الحركة المالية لا يمكن تعديلها، يمكن إلغاؤها فقط.';
-  if (s.contains('transfer is immutable')) return 'الحوالة لا يمكن تعديلها، يمكن إلغاؤها فقط.';
+  if (s.contains('entry is immutable'))
+    return 'الحركة المالية لا يمكن تعديلها، يمكن إلغاؤها فقط.';
+  if (s.contains('transfer is immutable'))
+    return 'الحوالة لا يمكن تعديلها، يمكن إلغاؤها فقط.';
   if (s.contains('Invalid item quantity')) return 'كمية غير صالحة.';
   if (s.contains('Debt amount must be positive') ||
       s.contains('Sale total must be positive')) {
     return 'يجب أن يكون المبلغ أكبر من صفر.';
   }
-  if (s.contains('Row not found or not permitted')) return 'السجل غير موجود أو ليست لديك صلاحية عليه.';
+  if (s.contains('Row not found or not permitted'))
+    return 'السجل غير موجود أو ليست لديك صلاحية عليه.';
   if (s.contains('row-level security') || s.contains('42501')) {
     return 'ليست لديك صلاحية لهذه العملية.';
   }

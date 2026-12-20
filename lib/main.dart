@@ -18,7 +18,11 @@ Future<void> main() async {
   final client = Supabase.instance.client;
   final gateway = SupabaseGateway(client);
   final repo = LedgerRepository(LocalStore(), gateway);
-  final controller = AppController(client: client, repo: repo, gateway: gateway);
+  final controller = AppController(
+    client: client,
+    repo: repo,
+    gateway: gateway,
+  );
   await controller.init();
   runApp(DukkanatiApp(controller: controller));
 }

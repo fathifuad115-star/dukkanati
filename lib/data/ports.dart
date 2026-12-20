@@ -28,19 +28,23 @@ final class OutboxEntry {
   final String? lastError;
   final int seq;
 
-  OutboxEntry copyWith({OutboxStatus? status, int? attempts, String? lastError, bool clearError = false}) =>
-      OutboxEntry(
-        id: id,
-        owner: owner,
-        groupId: groupId,
-        op: op,
-        payload: payload,
-        label: label,
-        status: status ?? this.status,
-        attempts: attempts ?? this.attempts,
-        lastError: clearError ? null : (lastError ?? this.lastError),
-        seq: seq,
-      );
+  OutboxEntry copyWith({
+    OutboxStatus? status,
+    int? attempts,
+    String? lastError,
+    bool clearError = false,
+  }) => OutboxEntry(
+    id: id,
+    owner: owner,
+    groupId: groupId,
+    op: op,
+    payload: payload,
+    label: label,
+    status: status ?? this.status,
+    attempts: attempts ?? this.attempts,
+    lastError: clearError ? null : (lastError ?? this.lastError),
+    seq: seq,
+  );
 }
 
 abstract interface class LocalPort {

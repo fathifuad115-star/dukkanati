@@ -52,7 +52,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final p = _period();
     final m = computeMetrics(s, p);
     final scheme = Theme.of(context).colorScheme;
-    final empty = s.customers.isEmpty && s.products.isEmpty && s.transactions.isEmpty;
+    final empty =
+        s.customers.isEmpty && s.products.isEmpty && s.transactions.isEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -61,30 +62,68 @@ class _DashboardScreenState extends State<DashboardScreen> {
           IconButton(
             tooltip: 'تحديث',
             onPressed: c.loading ? null : c.sync,
-            icon: c.loading ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh),
+            icon: c.loading
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh),
           ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: c.sync,
         child: (c.loadError != null && empty)
-            ? ListView(children: [SizedBox(height: 400, child: ErrorState(message: c.loadError!, onRetry: c.sync))])
+            ? ListView(
+                children: [
+                  SizedBox(
+                    height: 400,
+                    child: ErrorState(message: c.loadError!, onRetry: c.sync),
+                  ),
+                ],
+              )
             : ListView(
                 padding: const EdgeInsets.all(Gap.m),
                 children: [
-                  Wrap(spacing: Gap.s, children: [
-                    for (final e in [(0, 'اليوم'), (1, '7 أيام'), (2, 'الشهر')])
-                      ChoiceChip(label: Text(e.$2), selected: _mode == e.$1, onSelected: (_) => setState(() => _mode = e.$1)),
-                    ChoiceChip(label: Text(_mode == 3 ? p.label : 'مخصص'), selected: _mode == 3, onSelected: (_) => _pickCustom()),
-                  ]),
+                  Wrap(
+                    spacing: Gap.s,
+                    children: [
+                      for (final e in [
+                        (0, 'اليوم'),
+                        (1, '7 أيام'),
+                        (2, 'الشهر'),
+                      ])
+                        ChoiceChip(
+                          label: Text(e.$2),
+                          selected: _mode == e.$1,
+                          onSelected: (_) => setState(() => _mode = e.$1),
+                        ),
+                      ChoiceChip(
+                        label: Text(_mode == 3 ? p.label : 'مخصص'),
+                        selected: _mode == 3,
+                        onSelected: (_) => _pickCustom(),
+                      ),
+                    ],
+                  ),
                   if (s.syncedAt != null)
                     Padding(
                       padding: const EdgeInsets.only(top: Gap.s),
-                      child: Text('آخر مزامنة: ${formatDateTime(s.syncedAt!)}', style: Theme.of(context).textTheme.bodySmall),
+                      child: Text(
+                        'آخر مزامنة: ${formatDateTime(s.syncedAt!)}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ),
                   const SizedBox(height: Gap.s),
                   if (empty && !c.loading)
-                    const SizedBox(height: 240, child: EmptyState(icon: Icons.storefront_outlined, title: 'لا توجد بيانات بعد', subtitle: 'ابدأ بإضافة زبون أو منتج.'))
+                    const SizedBox(
+                      height: 240,
+                      child: EmptyState(
+                        icon: Icons.storefront_outlined,
+                        title: 'لا توجد بيانات بعد',
+                        subtitle: 'ابدأ بإضافة زبون أو منتج.',
+                      ),
+                    )
                   else ...[
                     GridView.count(
                       crossAxisCount: 2,
@@ -94,33 +133,107 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       mainAxisSpacing: Gap.xs,
                       crossAxisSpacing: Gap.xs,
                       children: [
-                        StatCard(label: 'إيراد المبيعات', value: formatMoney(m.salesRevenue), icon: Icons.trending_up, hint: 'بالأصناف، ليس نقدًا'),
-                        StatCard(label: 'النقد المحصّل', value: formatMoney(m.cashCollected), icon: Icons.payments_outlined, hint: 'دفعات الزبائن'),
-                        StatCard(label: 'ديون الزبائن', value: formatMoney(m.receivables), icon: Icons.account_balance_wallet_outlined, color: scheme.error, hint: 'الرصيد الحالي'),
-                        StatCard(label: 'المصروفات', value: formatMoney(m.expenses), icon: Icons.receipt_long_outlined, color: Brand.gold),
-                        StatCard(label: 'مجمل الربح', value: formatMoney(m.grossProfit), icon: Icons.savings_outlined, hint: 'إيراد − تكلفة'),
-                        StatCard(label: 'صافي الربح (تقديري)', value: formatMoney(m.netProfit), icon: Icons.account_balance_outlined, hint: 'مجمل − مصروفات'),
-                        StatCard(label: 'قيمة المخزون', value: formatMoney(m.inventoryValue), icon: Icons.inventory_2_outlined, hint: 'بالتكلفة'),
-                        StatCard(label: 'رصيد النقد', value: formatMoney(m.cashBalance), icon: Icons.account_balance_wallet, hint: 'تراكمي'),
+                        StatCard(
+                          label: 'إيراد المبيعات',
+                          value: formatMoney(m.salesRevenue),
+                          icon: Icons.trending_up,
+                          hint: 'بالأصناف، ليس نقدًا',
+                        ),
+                        StatCard(
+                          label: 'النقد المحصّل',
+                          value: formatMoney(m.cashCollected),
+                          icon: Icons.payments_outlined,
+                          hint: 'دفعات الزبائن',
+                        ),
+                        StatCard(
+                          label: 'ديون الزبائن',
+                          value: formatMoney(m.receivables),
+                          icon: Icons.account_balance_wallet_outlined,
+                          color: scheme.error,
+                          hint: 'الرصيد الحالي',
+                        ),
+                        StatCard(
+                          label: 'المصروفات',
+                          value: formatMoney(m.expenses),
+                          icon: Icons.receipt_long_outlined,
+                          color: Brand.gold,
+                        ),
+                        StatCard(
+                          label: 'مجمل الربح',
+                          value: formatMoney(m.grossProfit),
+                          icon: Icons.savings_outlined,
+                          hint: 'إيراد − تكلفة',
+                        ),
+                        StatCard(
+                          label: 'صافي الربح (تقديري)',
+                          value: formatMoney(m.netProfit),
+                          icon: Icons.account_balance_outlined,
+                          hint: 'مجمل − مصروفات',
+                        ),
+                        StatCard(
+                          label: 'قيمة المخزون',
+                          value: formatMoney(m.inventoryValue),
+                          icon: Icons.inventory_2_outlined,
+                          hint: 'بالتكلفة',
+                        ),
+                        StatCard(
+                          label: 'رصيد النقد',
+                          value: formatMoney(m.cashBalance),
+                          icon: Icons.account_balance_wallet,
+                          hint: 'تراكمي',
+                        ),
                       ],
                     ),
-                    Row(children: [
-                      Expanded(child: StatCard(label: 'الزبائن', value: '${m.customerCount}', icon: Icons.groups_outlined)),
-                      const SizedBox(width: Gap.xs),
-                      Expanded(child: StatCard(label: 'المنتجات', value: '${m.productCount}', icon: Icons.category_outlined)),
-                      const SizedBox(width: Gap.xs),
-                      Expanded(child: StatCard(label: 'مخزون منخفض', value: '${m.lowStock.length}', icon: Icons.warning_amber_rounded, color: m.lowStock.isEmpty ? null : scheme.error)),
-                    ]),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: StatCard(
+                            label: 'الزبائن',
+                            value: '${m.customerCount}',
+                            icon: Icons.groups_outlined,
+                          ),
+                        ),
+                        const SizedBox(width: Gap.xs),
+                        Expanded(
+                          child: StatCard(
+                            label: 'المنتجات',
+                            value: '${m.productCount}',
+                            icon: Icons.category_outlined,
+                          ),
+                        ),
+                        const SizedBox(width: Gap.xs),
+                        Expanded(
+                          child: StatCard(
+                            label: 'مخزون منخفض',
+                            value: '${m.lowStock.length}',
+                            icon: Icons.warning_amber_rounded,
+                            color: m.lowStock.isEmpty ? null : scheme.error,
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: Gap.s),
                     AppCard(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('المبيعات اليومية', style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: Gap.s),
-                        DayBars(data: m.daily),
-                      ]),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'المبيعات اليومية',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: Gap.s),
+                          DayBars(data: m.daily),
+                        ],
+                      ),
                     ),
-                    _Recent(title: 'آخر الحركات', items: _recent(s, payments: false)),
-                    _Recent(title: 'آخر الدفعات', items: _recent(s, payments: true)),
+                    _Recent(
+                      title: 'آخر الحركات',
+                      items: _recent(s, payments: false),
+                    ),
+                    _Recent(
+                      title: 'آخر الدفعات',
+                      items: _recent(s, payments: true),
+                    ),
                   ],
                 ],
               ),
@@ -129,8 +242,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   List<LedgerTx> _recent(Snapshot s, {required bool payments}) {
-    final list = s.transactions.where((t) => !t.voided && t.isPayment == payments).toList()
-      ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    final list =
+        s.transactions
+            .where((t) => !t.voided && t.isPayment == payments)
+            .toList()
+          ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
     return list.take(5).toList();
   }
 }
@@ -144,18 +260,25 @@ class _Recent extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context).snapshot;
     return AppCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        if (items.isEmpty) const Padding(padding: EdgeInsets.only(top: Gap.s), child: Text('لا توجد حركات')),
-        for (final t in items)
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            title: Text(s.customerById[t.customerId]?.name ?? '—'),
-            subtitle: Text(formatDate(t.occurredAt)),
-            trailing: MoneyText(t.amount),
-          ),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          if (items.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: Gap.s),
+              child: Text('لا توجد حركات'),
+            ),
+          for (final t in items)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.customerById[t.customerId]?.name ?? '—'),
+              subtitle: Text(formatDate(t.occurredAt)),
+              trailing: MoneyText(t.amount),
+            ),
+        ],
+      ),
     );
   }
 }

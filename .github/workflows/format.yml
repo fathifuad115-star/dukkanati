@@ -17,13 +17,16 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
       - run: dart format .
       - name: Commit if changed
         run: |
-          if ! git diff --quiet; then
+          git add -- '*.dart'
+          if ! git diff --cached --quiet; then
             git config user.name "github-actions"
             git config user.email "github-actions@users.noreply.github.com"
-            git commit -am "style: dart format"
+            git commit -m "style: dart format"
             git push
           else
             echo "Already formatted."

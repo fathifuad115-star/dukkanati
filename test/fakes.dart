@@ -10,21 +10,25 @@ class InMemoryLocal implements LocalPort {
   Future<void> enqueueAll(List<OutboxEntry> entries) async {
     for (final e in entries) {
       if (_entries.any((x) => x.id == e.id)) continue;
-      _entries.add(OutboxEntry(
-        id: e.id,
-        owner: e.owner,
-        groupId: e.groupId,
-        op: e.op,
-        payload: e.payload,
-        label: e.label,
-        status: e.status,
-        seq: ++_seq,
-      ));
+      _entries.add(
+        OutboxEntry(
+          id: e.id,
+          owner: e.owner,
+          groupId: e.groupId,
+          op: e.op,
+          payload: e.payload,
+          label: e.label,
+          status: e.status,
+          seq: ++_seq,
+        ),
+      );
     }
   }
 
   @override
-  Future<List<OutboxEntry>> entries(String owner) async => _entries.where((e) => e.owner == owner).toList()..sort((a, b) => a.seq.compareTo(b.seq));
+  Future<List<OutboxEntry>> entries(String owner) async =>
+      _entries.where((e) => e.owner == owner).toList()
+        ..sort((a, b) => a.seq.compareTo(b.seq));
 
   @override
   Future<void> update(OutboxEntry entry) async {
@@ -33,7 +37,8 @@ class InMemoryLocal implements LocalPort {
   }
 
   @override
-  Future<void> remove(List<String> ids) async => _entries.removeWhere((e) => ids.contains(e.id));
+  Future<void> remove(List<String> ids) async =>
+      _entries.removeWhere((e) => ids.contains(e.id));
 
   @override
   Future<String?> readCache(String key) async => _cache[key];
@@ -59,7 +64,14 @@ class FakeRemote implements RemotePort {
 }
 
 OutboxEntry entry(String id, String group, String op, {String owner = 'u1'}) =>
-    OutboxEntry(id: id, owner: owner, groupId: group, op: op, payload: {'id': id}, label: op);
+    OutboxEntry(
+      id: id,
+      owner: owner,
+      groupId: group,
+      op: op,
+      payload: {'id': id},
+      label: op,
+    );
 
 Snapshot snapshotOf({
   List<Map<String, dynamic>> customers = const [],
@@ -69,13 +81,12 @@ Snapshot snapshotOf({
   List<Map<String, dynamic>> saleItems = const [],
   List<Map<String, dynamic>> expenses = const [],
   List<Map<String, dynamic>> transfers = const [],
-}) =>
-    Snapshot.fromRaw({
-      'customers': customers,
-      'transactions': transactions,
-      'products': products,
-      'inventory_movements': movements,
-      'sale_items': saleItems,
-      'expenses': expenses,
-      'transfers': transfers,
-    });
+}) => Snapshot.fromRaw({
+  'customers': customers,
+  'transactions': transactions,
+  'products': products,
+  'inventory_movements': movements,
+  'sale_items': saleItems,
+  'expenses': expenses,
+  'transfers': transfers,
+});

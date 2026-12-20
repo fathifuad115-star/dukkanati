@@ -9,7 +9,9 @@ String debtReminderMessage({
 }) {
   final b = StringBuffer()
     ..writeln('مرحبًا $customerName،')
-    ..writeln('تذكير ودّي من $storeName: رصيدك المستحق ${formatMoney(balance)}.');
+    ..writeln(
+      'تذكير ودّي من $storeName: رصيدك المستحق ${formatMoney(balance)}.',
+    );
   if (statementLink != null) {
     b
       ..writeln('كشف حسابك:')
@@ -28,7 +30,9 @@ String paymentConfirmationMessage({
 }) {
   final b = StringBuffer()
     ..writeln('مرحبًا $customerName،')
-    ..writeln('استلمنا دفعتك ${formatMoney(paid)}. الرصيد المتبقي ${formatMoney(balance)}.');
+    ..writeln(
+      'استلمنا دفعتك ${formatMoney(paid)}. الرصيد المتبقي ${formatMoney(balance)}.',
+    );
   if (statementLink != null) {
     b
       ..writeln('كشف حسابك:')

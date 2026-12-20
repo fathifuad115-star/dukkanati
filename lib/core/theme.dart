@@ -22,15 +22,19 @@ abstract final class Gap {
 
 ThemeData buildTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(seedColor: Brand.emerald, brightness: brightness).copyWith(
-    primary: dark ? Brand.emerald : Brand.navy,
-    onPrimary: dark ? Brand.darkBg : Colors.white,
-    secondary: dark ? Brand.emerald : Brand.emeraldDeep,
-    tertiary: Brand.gold,
-    surface: dark ? Brand.darkBg : Brand.softWhite,
-    onSurface: dark ? const Color(0xFFE8EDF5) : Brand.navy,
-    surfaceContainerHighest: dark ? Brand.darkSurface : Colors.white,
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: Brand.emerald,
+        brightness: brightness,
+      ).copyWith(
+        primary: dark ? Brand.emerald : Brand.navy,
+        onPrimary: dark ? Brand.darkBg : Colors.white,
+        secondary: dark ? Brand.emerald : Brand.emeraldDeep,
+        tertiary: Brand.gold,
+        surface: dark ? Brand.darkBg : Brand.softWhite,
+        onSurface: dark ? const Color(0xFFE8EDF5) : Brand.navy,
+        surfaceContainerHighest: dark ? Brand.darkSurface : Colors.white,
+      );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -45,7 +49,12 @@ ThemeData buildTheme(Brightness brightness) {
   );
 }
 
-InputDecoration fieldDecoration(BuildContext context, String label, {String? hint, Widget? suffix}) {
+InputDecoration fieldDecoration(
+  BuildContext context,
+  String label, {
+  String? hint,
+  Widget? suffix,
+}) {
   final scheme = Theme.of(context).colorScheme;
   return InputDecoration(
     labelText: label,

@@ -46,12 +46,19 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _reset() async {
     final email = _email.text.trim();
     if (!email.contains('@')) {
-      setState(() => _error = 'اكتب بريدك الإلكتروني أولًا ثم اضغط «نسيت كلمة المرور».');
+      setState(
+        () =>
+            _error = 'اكتب بريدك الإلكتروني أولًا ثم اضغط «نسيت كلمة المرور».',
+      );
       return;
     }
     final error = await widget.onReset(email);
     if (!mounted) return;
-    snack(context, error ?? 'أُرسل رابط استعادة كلمة المرور إن كان الحساب موجودًا.', error: error != null);
+    snack(
+      context,
+      error ?? 'أُرسل رابط استعادة كلمة المرور إن كان الحساب موجودًا.',
+      error: error != null,
+    );
   }
 
   @override
@@ -72,12 +79,28 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(28),
-                      child: Image.asset('assets/brand/app_icon_1024.png', height: 112, width: 112, errorBuilder: (_, __, ___) => const SizedBox(height: 112)),
+                      child: Image.asset(
+                        'assets/brand/app_icon_1024.png',
+                        height: 112,
+                        width: 112,
+                        errorBuilder: (_, __, ___) =>
+                            const SizedBox(height: 112),
+                      ),
                     ),
                     const SizedBox(height: Gap.m),
-                    Text(Config.appNameAr, textAlign: TextAlign.center, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+                    Text(
+                      Config.appNameAr,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: Gap.xs),
-                    Text(Config.taglineAr, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+                    Text(
+                      Config.taglineAr,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium,
+                    ),
                     const SizedBox(height: Gap.l),
                     TextFormField(
                       key: const Key('email'),
@@ -86,7 +109,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       autofillHints: const [AutofillHints.email],
                       textDirection: TextDirection.ltr,
                       decoration: fieldDecoration(context, 'البريد الإلكتروني'),
-                      validator: (v) => (v == null || !v.contains('@')) ? 'أدخل بريدًا إلكترونيًا صحيحًا' : null,
+                      validator: (v) => (v == null || !v.contains('@'))
+                          ? 'أدخل بريدًا إلكترونيًا صحيحًا'
+                          : null,
                     ),
                     const SizedBox(height: Gap.m),
                     TextFormField(
@@ -99,17 +124,33 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: fieldDecoration(
                         context,
                         'كلمة المرور',
-                        suffix: IconButton(icon: Icon(_hide ? Icons.visibility : Icons.visibility_off), onPressed: () => setState(() => _hide = !_hide)),
+                        suffix: IconButton(
+                          icon: Icon(
+                            _hide ? Icons.visibility : Icons.visibility_off,
+                          ),
+                          onPressed: () => setState(() => _hide = !_hide),
+                        ),
                       ),
-                      validator: (v) => (v == null || v.isEmpty) ? 'أدخل كلمة المرور' : null,
+                      validator: (v) =>
+                          (v == null || v.isEmpty) ? 'أدخل كلمة المرور' : null,
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: Gap.m),
-                      Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                      Text(
+                        _error!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
                     ],
                     const SizedBox(height: Gap.l),
-                    SubmitButton(label: 'تسجيل الدخول', busy: _busy, onPressed: _submit),
-                    TextButton(onPressed: _busy ? null : _reset, child: const Text('نسيت كلمة المرور؟')),
+                    SubmitButton(
+                      label: 'تسجيل الدخول',
+                      busy: _busy,
+                      onPressed: _submit,
+                    ),
+                    TextButton(
+                      onPressed: _busy ? null : _reset,
+                      child: const Text('نسيت كلمة المرور؟'),
+                    ),
                   ],
                 ),
               ),

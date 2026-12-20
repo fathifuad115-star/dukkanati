@@ -30,7 +30,9 @@ final class LocalStore implements LocalPort {
             attempts INTEGER NOT NULL DEFAULT 0,
             last_error TEXT
           )''');
-        await db.execute('CREATE TABLE cache (key TEXT PRIMARY KEY, json TEXT NOT NULL)');
+        await db.execute(
+          'CREATE TABLE cache (key TEXT PRIMARY KEY, json TEXT NOT NULL)',
+        );
       },
     );
     _db = db;
@@ -60,20 +62,29 @@ final class LocalStore implements LocalPort {
   @override
   Future<List<OutboxEntry>> entries(String owner) async {
     final db = await _database;
-    final rows = await db.query('outbox', where: 'owner = ?', whereArgs: [owner], orderBy: 'seq ASC');
+    final rows = await db.query(
+      'outbox',
+      where: 'owner = ?',
+      whereArgs: [owner],
+      orderBy: 'seq ASC',
+    );
     return rows
-        .map((r) => OutboxEntry(
-              id: r['id'] as String,
-              owner: r['owner'] as String,
-              groupId: r['group_id'] as String,
-              op: r['op'] as String,
-              payload: Map<String, dynamic>.from(jsonDecode(r['payload'] as String) as Map),
-              label: r['label'] as String,
-              status: OutboxStatus.values.byName(r['status'] as String),
-              attempts: r['attempts'] as int,
-              lastError: r['last_error'] as String?,
-              seq: r['seq'] as int,
-            ))
+        .map(
+          (r) => OutboxEntry(
+            id: r['id'] as String,
+            owner: r['owner'] as String,
+            groupId: r['group_id'] as String,
+            op: r['op'] as String,
+            payload: Map<String, dynamic>.from(
+              jsonDecode(r['payload'] as String) as Map,
+            ),
+            label: r['label'] as String,
+            status: OutboxStatus.values.byName(r['status'] as String),
+            attempts: r['attempts'] as int,
+            lastError: r['last_error'] as String?,
+            seq: r['seq'] as int,
+          ),
+        )
         .toList();
   }
 
@@ -82,7 +93,11 @@ final class LocalStore implements LocalPort {
     final db = await _database;
     await db.update(
       'outbox',
-      {'status': e.status.name, 'attempts': e.attempts, 'last_error': e.lastError},
+      {
+        'status': e.status.name,
+        'attempts': e.attempts,
+        'last_error': e.lastError,
+      },
       where: 'id = ?',
       whereArgs: [e.id],
     );
@@ -102,13 +117,21 @@ final class LocalStore implements LocalPort {
   @override
   Future<String?> readCache(String key) async {
     final db = await _database;
-    final rows = await db.query('cache', where: 'key = ?', whereArgs: [key], limit: 1);
+    final rows = await db.query(
+      'cache',
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
     return rows.isEmpty ? null : rows.first['json'] as String;
   }
 
   @override
   Future<void> writeCache(String key, String json) async {
     final db = await _database;
-    await db.insert('cache', {'key': key, 'json': json}, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert('cache', {
+      'key': key,
+      'json': json,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 }

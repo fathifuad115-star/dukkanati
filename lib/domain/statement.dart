@@ -73,13 +73,15 @@ StatementData buildStatement(
     final detail = items.isEmpty
         ? base
         : '$base (${items.map((i) => '${i.productName}×${_q(i.quantity)}').join('، ')})';
-    lines.add(StatementLine(
-      date: t.occurredAt,
-      description: detail,
-      debit: t.isPayment ? const Money.zero() : t.amount,
-      credit: t.isPayment ? t.amount : const Money.zero(),
-      balance: running,
-    ));
+    lines.add(
+      StatementLine(
+        date: t.occurredAt,
+        description: detail,
+        debit: t.isPayment ? const Money.zero() : t.amount,
+        credit: t.isPayment ? t.amount : const Money.zero(),
+        balance: running,
+      ),
+    );
   }
   return StatementData(
     customer: customer,
@@ -92,7 +94,8 @@ StatementData buildStatement(
   );
 }
 
-String _q(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+String _q(num v) =>
+    v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
 /// 256-bit cryptographically secure token, URL-safe, no padding.
 String generateShareToken([Random? random]) {

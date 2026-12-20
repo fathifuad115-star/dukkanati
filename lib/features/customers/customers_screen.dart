@@ -37,9 +37,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
         _Filter.archived => x.archived,
       };
       if (!ok) return false;
-      return q.isEmpty || x.name.toLowerCase().contains(q) || (x.phone ?? '').contains(q);
-    }).toList()
-      ..sort((a, b) => balances[b.id]!.compareTo(balances[a.id]!));
+      return q.isEmpty ||
+          x.name.toLowerCase().contains(q) ||
+          (x.phone ?? '').contains(q);
+    }).toList()..sort((a, b) => balances[b.id]!.compareTo(balances[a.id]!));
 
     return Scaffold(
       appBar: AppBar(title: const Text('الزبائن')),
@@ -48,54 +49,106 @@ class _CustomersScreenState extends State<CustomersScreen> {
         icon: const Icon(Icons.person_add_alt_1),
         label: const Text('زبون جديد'),
       ),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.s),
-          child: TextField(
-            decoration: fieldDecoration(context, 'بحث بالاسم أو الهاتف').copyWith(prefixIcon: const Icon(Icons.search)),
-            onChanged: (v) => setState(() => _query = v),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.s),
+            child: TextField(
+              decoration: fieldDecoration(
+                context,
+                'بحث بالاسم أو الهاتف',
+              ).copyWith(prefixIcon: const Icon(Icons.search)),
+              onChanged: (v) => setState(() => _query = v),
+            ),
           ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: Gap.m),
-          child: Row(children: [
-            for (final e in [(_Filter.all, 'الكل'), (_Filter.debtors, 'مدينون'), (_Filter.settled, 'مسدّدون'), (_Filter.archived, 'مؤرشفون')])
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: Gap.s),
-                child: ChoiceChip(label: Text(e.$2), selected: _filter == e.$1, onSelected: (_) => setState(() => _filter = e.$1)),
-              ),
-          ]),
-        ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: c.sync,
-            child: list.isEmpty
-                ? ListView(children: const [SizedBox(height: 300, child: EmptyState(icon: Icons.groups_outlined, title: 'لا يوجد زبائن'))])
-                : ListView.builder(
-                    padding: const EdgeInsets.all(Gap.m),
-                    itemCount: list.length,
-                    itemBuilder: (_, i) {
-                      final x = list[i];
-                      return AppCard(
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: x.id))),
-                        child: Row(children: [
-                          CircleAvatar(child: Text(x.name.isEmpty ? '؟' : x.name.substring(0, 1))),
-                          const SizedBox(width: Gap.m),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(x.name, style: Theme.of(context).textTheme.titleMedium),
-                              if (x.phone != null) Text(x.phone!, textDirection: TextDirection.ltr, style: Theme.of(context).textTheme.bodySmall),
-                            ]),
-                          ),
-                          MoneyText(balances[x.id]!, debtIsBad: true),
-                        ]),
-                      );
-                    },
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: Gap.m),
+            child: Row(
+              children: [
+                for (final e in [
+                  (_Filter.all, 'الكل'),
+                  (_Filter.debtors, 'مدينون'),
+                  (_Filter.settled, 'مسدّدون'),
+                  (_Filter.archived, 'مؤرشفون'),
+                ])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: Gap.s),
+                    child: ChoiceChip(
+                      label: Text(e.$2),
+                      selected: _filter == e.$1,
+                      onSelected: (_) => setState(() => _filter = e.$1),
+                    ),
                   ),
+              ],
+            ),
           ),
-        ),
-      ]),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: c.sync,
+              child: list.isEmpty
+                  ? ListView(
+                      children: const [
+                        SizedBox(
+                          height: 300,
+                          child: EmptyState(
+                            icon: Icons.groups_outlined,
+                            title: 'لا يوجد زبائن',
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(Gap.m),
+                      itemCount: list.length,
+                      itemBuilder: (_, i) {
+                        final x = list[i];
+                        return AppCard(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  CustomerDetailScreen(customerId: x.id),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                child: Text(
+                                  x.name.isEmpty ? '؟' : x.name.substring(0, 1),
+                                ),
+                              ),
+                              const SizedBox(width: Gap.m),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      x.name,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleMedium,
+                                    ),
+                                    if (x.phone != null)
+                                      Text(
+                                        x.phone!,
+                                        textDirection: TextDirection.ltr,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              MoneyText(balances[x.id]!, debtIsBad: true),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -105,50 +158,84 @@ Future<void> showCustomerForm(BuildContext context, {Customer? existing}) {
   final form = GlobalKey<FormState>();
   final name = TextEditingController(text: existing?.name);
   final phone = TextEditingController(text: existing?.phone);
-  final opening = TextEditingController(text: existing == null ? '0' : existing.openingBalance.decimal.toString());
+  final opening = TextEditingController(
+    text: existing == null ? '0' : existing.openingBalance.decimal.toString(),
+  );
   var busy = false;
   return showAppSheet<void>(context, (ctx) {
-    return StatefulBuilder(builder: (ctx, setSheet) {
-      return Form(
-        key: form,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(existing == null ? 'زبون جديد' : 'تعديل الزبون', style: Theme.of(ctx).textTheme.titleLarge),
-          const SizedBox(height: Gap.m),
-          TextFormField(controller: name, decoration: fieldDecoration(ctx, 'الاسم'), validator: requiredValidator),
-          const SizedBox(height: Gap.s),
-          TextFormField(controller: phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: fieldDecoration(ctx, 'الهاتف (اختياري)')),
-          const SizedBox(height: Gap.s),
-          TextFormField(
-            controller: opening,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-            decoration: fieldDecoration(ctx, 'الرصيد الافتتاحي (دين سابق)'),
-            validator: (v) => Money.tryParse(v ?? '') == null ? 'أدخل رقمًا صحيحًا' : null,
+    return StatefulBuilder(
+      builder: (ctx, setSheet) {
+        return Form(
+          key: form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                existing == null ? 'زبون جديد' : 'تعديل الزبون',
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+              const SizedBox(height: Gap.m),
+              TextFormField(
+                controller: name,
+                decoration: fieldDecoration(ctx, 'الاسم'),
+                validator: requiredValidator,
+              ),
+              const SizedBox(height: Gap.s),
+              TextFormField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                textDirection: TextDirection.ltr,
+                decoration: fieldDecoration(ctx, 'الهاتف (اختياري)'),
+              ),
+              const SizedBox(height: Gap.s),
+              TextFormField(
+                controller: opening,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                decoration: fieldDecoration(ctx, 'الرصيد الافتتاحي (دين سابق)'),
+                validator: (v) => Money.tryParse(v ?? '') == null
+                    ? 'أدخل رقمًا صحيحًا'
+                    : null,
+              ),
+              const SizedBox(height: Gap.m),
+              SubmitButton(
+                label: 'حفظ',
+                busy: busy,
+                onPressed: () async {
+                  if (!form.currentState!.validate()) return;
+                  setSheet(() => busy = true);
+                  final amount = Money.tryParse(opening.text)!;
+                  final ok = await runAction(
+                    ctx,
+                    () => existing == null
+                        ? c.addCustomer(
+                            name: name.text,
+                            phone: phone.text,
+                            opening: amount,
+                          )
+                        : c.editCustomer(
+                            existing,
+                            name: name.text,
+                            phone: phone.text,
+                            opening: amount,
+                          ),
+                  );
+                  if (ctx.mounted) {
+                    if (ok) {
+                      Navigator.pop(ctx);
+                    } else {
+                      setSheet(() => busy = false);
+                    }
+                  }
+                },
+              ),
+            ],
           ),
-          const SizedBox(height: Gap.m),
-          SubmitButton(
-            label: 'حفظ',
-            busy: busy,
-            onPressed: () async {
-              if (!form.currentState!.validate()) return;
-              setSheet(() => busy = true);
-              final amount = Money.tryParse(opening.text)!;
-              final ok = await runAction(
-                ctx,
-                () => existing == null
-                    ? c.addCustomer(name: name.text, phone: phone.text, opening: amount)
-                    : c.editCustomer(existing, name: name.text, phone: phone.text, opening: amount),
-              );
-              if (ctx.mounted) {
-                if (ok) {
-                  Navigator.pop(ctx);
-                } else {
-                  setSheet(() => busy = false);
-                }
-              }
-            },
-          ),
-        ]),
-      );
-    });
+        );
+      },
+    );
   });
 }
