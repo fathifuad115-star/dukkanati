@@ -265,7 +265,7 @@ void main() {
       };
       final fresh = await repo.refresh('u1');
       final cached = (await repo.loadCached('u1'))!;
-      const period = Period(DateTime(2026, 1, 1), DateTime(2027, 1, 1), 'all');
+      final period = Period(DateTime(2026, 1, 1), DateTime(2027, 1, 1), 'all');
 
       expect(
         computeMetrics(cached, period).cashCollected.cents,
