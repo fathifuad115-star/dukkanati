@@ -28,6 +28,26 @@ void main() {
   });
 
   test(
+    'enqueue durably queues operations without waiting for remote writes',
+    () async {
+      final local = InMemoryLocal();
+      final remote = FakeRemote();
+      final repo = LedgerRepository(local, remote);
+
+      await repo.enqueue([
+        entry('save-1', 'group-1', 'insert_customer'),
+        entry('save-2', 'group-1', 'insert_transaction'),
+      ]);
+
+      expect(remote.executed, isEmpty);
+      expect(
+        (await repo.outbox('u1')).map((e) => e.id),
+        ['save-1', 'save-2'],
+      );
+    },
+  );
+
+  test(
     'network failure keeps operations pending (never marks them synced)',
     () async {
       remote.failWith = (_, __) =>

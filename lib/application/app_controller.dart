@@ -250,9 +250,32 @@ final class AppController extends ChangeNotifier {
   );
 
   /// Queue → try to send → report honestly what state the operation is in.
-  Future<SubmitOutcome> _submit(List<OutboxEntry> entries) async {
+  Future<SubmitOutcome> _submit(
+    List<OutboxEntry> entries, {
+    bool waitForSync = false,
+  }) async {
     final group = entries.first.groupId;
     await repo.enqueue(entries);
+    // Local persistence is the save boundary. Publish the durable outbox state
+    // now, then let the existing serialized sync path do network work without
+    // keeping the form or caller waiting for a full snapshot download.
+    outbox = await repo.outbox(owner);
+    notifyListeners();
+    if (!waitForSync) {
+      unawaited(sync());
+      return const SubmitOutcome(
+        SubmitKind.queued,
+        'حُفظت محليًا ويجري إرسالها عند توفر الاتصال.',
+      );
+    }
+
+    return _finishSubmit(entries, group);
+  }
+
+  Future<SubmitOutcome> _finishSubmit(
+    List<OutboxEntry> entries,
+    String group,
+  ) async {
     final res = await repo.flush(owner, interactiveGroup: group);
     outbox = await repo.outbox(owner);
     if (res.rejectedMessage != null) {
@@ -464,7 +487,7 @@ final class AppController extends ChangeNotifier {
         'share_token': token,
         'token_hash': tokenHash(token),
       }, 'رابط كشف حساب ${c.name}'),
-    ]);
+    ], waitForSync: true);
     return (
       outcome: outcome,
       url: outcome.kind == SubmitKind.synced ? statementUrl(token) : null,
