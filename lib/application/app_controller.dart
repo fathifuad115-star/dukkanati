@@ -18,6 +18,9 @@ import '../domain/statement.dart';
 
 const _uuid = Uuid();
 
+String userPreferenceCacheKey(String owner, String name) =>
+    'pref:$owner:$name';
+
 enum SubmitKind { synced, queued, rejected }
 
 final class SubmitOutcome {
@@ -279,25 +282,19 @@ final class AppController extends ChangeNotifier {
   }
 
   String _preferenceKey(String name) =>
-      'pref:${signedIn ? owner : 'guest'}:$name';
+      userPreferenceCacheKey(signedIn ? owner : 'guest', name);
 
   Future<void> _loadPersonalization(String sessionOwner) async {
     try {
-      var savedTheme = await repo.local.readCache('pref:$sessionOwner:theme');
-      // Carry the existing global theme preference to the first signed-in
-      // account once. Subsequent accounts use isolated keys.
-      if (savedTheme == null) {
-        savedTheme = await repo.local.readCache('pref:theme');
-        if (savedTheme != null) {
-          await repo.local.writeCache('pref:$sessionOwner:theme', savedTheme);
-        }
-      }
+      final savedTheme = await repo.local.readCache(
+        userPreferenceCacheKey(sessionOwner, 'theme'),
+      );
       themeMode = ThemeMode.values.firstWhere(
         (mode) => mode.name == savedTheme,
         orElse: () => ThemeMode.system,
       );
       final savedBackground = await repo.local.readCache(
-        'pref:$sessionOwner:background',
+        userPreferenceCacheKey(sessionOwner, 'background'),
       );
       background = AppBackground.values.firstWhere(
         (value) => value.name == savedBackground,
