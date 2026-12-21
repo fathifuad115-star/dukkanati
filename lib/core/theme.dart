@@ -20,7 +20,29 @@ abstract final class Gap {
   static const radius = 16.0;
 }
 
-ThemeData buildTheme(Brightness brightness) {
+enum AppBackground { soft, blue, emerald, sand }
+
+Color _backgroundColor(Brightness brightness, AppBackground background) {
+  if (brightness == Brightness.dark) {
+    return switch (background) {
+      AppBackground.soft => Brand.darkBg,
+      AppBackground.blue => const Color(0xFF111D2D),
+      AppBackground.emerald => const Color(0xFF10211E),
+      AppBackground.sand => const Color(0xFF211E16),
+    };
+  }
+  return switch (background) {
+    AppBackground.soft => Brand.softWhite,
+    AppBackground.blue => const Color(0xFFEDF3FB),
+    AppBackground.emerald => const Color(0xFFECF7F4),
+    AppBackground.sand => const Color(0xFFFBF6E8),
+  };
+}
+
+ThemeData buildTheme(
+  Brightness brightness, {
+  AppBackground background = AppBackground.soft,
+}) {
   final dark = brightness == Brightness.dark;
   final scheme =
       ColorScheme.fromSeed(
@@ -31,7 +53,7 @@ ThemeData buildTheme(Brightness brightness) {
         onPrimary: dark ? Brand.darkBg : Colors.white,
         secondary: dark ? Brand.emerald : Brand.emeraldDeep,
         tertiary: Brand.gold,
-        surface: dark ? Brand.darkBg : Brand.softWhite,
+        surface: _backgroundColor(brightness, background),
         onSurface: dark ? const Color(0xFFE8EDF5) : Brand.navy,
         surfaceContainerHighest: dark ? Brand.darkSurface : Colors.white,
       );

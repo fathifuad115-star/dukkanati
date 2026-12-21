@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../core/errors.dart';
 import '../core/money.dart';
 import '../core/single_flight.dart';
+import '../core/theme.dart';
 import '../data/ports.dart';
 import '../data/remote_gateway.dart';
 import '../data/repository.dart';
@@ -55,6 +56,7 @@ final class AppController extends ChangeNotifier {
   String? loadError;
   bool offline = false;
   ThemeMode themeMode = ThemeMode.system;
+  AppBackground background = AppBackground.soft;
   bool ready = false;
   bool hasTrustedSnapshot = false;
 
@@ -89,6 +91,8 @@ final class AppController extends ChangeNotifier {
         outbox = const [];
         offline = false;
         loadError = null;
+        themeMode = ThemeMode.system;
+        background = AppBackground.soft;
         notifyListeners();
       }
     });
@@ -109,6 +113,7 @@ final class AppController extends ChangeNotifier {
 
   Future<void> _enterSession() async {
     final sessionOwner = owner;
+    await _loadPersonalization(sessionOwner);
     snapshot = Snapshot.empty();
     hasTrustedSnapshot = false;
     offline = false;
@@ -186,6 +191,8 @@ final class AppController extends ChangeNotifier {
     outbox = const [];
     offline = false;
     loadError = null;
+    themeMode = ThemeMode.system;
+    background = AppBackground.soft;
     notifyListeners();
   }
 
@@ -260,9 +267,51 @@ final class AppController extends ChangeNotifier {
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
+    await repo.local.writeCache(_preferenceKey('theme'), mode.name);
     themeMode = mode;
-    await repo.local.writeCache('pref:theme', mode.name);
     notifyListeners();
+  }
+
+  Future<void> setBackground(AppBackground value) async {
+    await repo.local.writeCache(_preferenceKey('background'), value.name);
+    background = value;
+    notifyListeners();
+  }
+
+  String _preferenceKey(String name) =>
+      'pref:${signedIn ? owner : 'guest'}:$name';
+
+  Future<void> _loadPersonalization(String sessionOwner) async {
+    try {
+      var savedTheme = await repo.local.readCache(
+        'pref:$sessionOwner:theme',
+      );
+      // Carry the existing global theme preference to the first signed-in
+      // account once. Subsequent accounts use isolated keys.
+      if (savedTheme == null) {
+        savedTheme = await repo.local.readCache('pref:theme');
+        if (savedTheme != null) {
+          await repo.local.writeCache(
+            'pref:$sessionOwner:theme',
+            savedTheme,
+          );
+        }
+      }
+      themeMode = ThemeMode.values.firstWhere(
+        (mode) => mode.name == savedTheme,
+        orElse: () => ThemeMode.system,
+      );
+      final savedBackground = await repo.local.readCache(
+        'pref:$sessionOwner:background',
+      );
+      background = AppBackground.values.firstWhere(
+        (value) => value.name == savedBackground,
+        orElse: () => AppBackground.soft,
+      );
+    } catch (_) {
+      themeMode = ThemeMode.system;
+      background = AppBackground.soft;
+    }
   }
 
   // ---------------------------------------------------------------- core submit

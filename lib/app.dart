@@ -65,8 +65,14 @@ class _DukkanatiAppState extends State<DukkanatiApp>
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          theme: buildTheme(Brightness.light),
-          darkTheme: buildTheme(Brightness.dark),
+          theme: buildTheme(
+            Brightness.light,
+            background: widget.controller.background,
+          ),
+          darkTheme: buildTheme(
+            Brightness.dark,
+            background: widget.controller.background,
+          ),
           themeMode: widget.controller.themeMode,
           home: const _AuthGate(),
         ),
