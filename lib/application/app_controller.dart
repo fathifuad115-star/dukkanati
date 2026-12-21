@@ -18,8 +18,7 @@ import '../domain/statement.dart';
 
 const _uuid = Uuid();
 
-String userPreferenceCacheKey(String owner, String name) =>
-    'pref:$owner:$name';
+String userPreferenceCacheKey(String owner, String name) => 'pref:$owner:$name';
 
 enum SubmitKind { synced, queued, rejected }
 
