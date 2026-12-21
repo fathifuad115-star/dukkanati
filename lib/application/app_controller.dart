@@ -77,15 +77,6 @@ final class AppController extends ChangeNotifier {
       outbox.where((e) => e.status != OutboxStatus.pending).length;
 
   Future<void> init() async {
-    try {
-      final saved = await repo.local.readCache('pref:theme');
-      themeMode = ThemeMode.values.firstWhere(
-        (m) => m.name == saved,
-        orElse: () => ThemeMode.system,
-      );
-    } catch (_) {
-      // Theme is optional; a local store read failure must not block startup.
-    }
     _authSub = client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut) {
         snapshot = Snapshot.empty();
