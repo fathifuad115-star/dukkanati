@@ -7,13 +7,18 @@ import 'package:uuid/uuid.dart';
 
 import '../core/errors.dart';
 import '../core/money.dart';
+import '../core/single_flight.dart';
+import '../core/theme.dart';
 import '../data/ports.dart';
 import '../data/remote_gateway.dart';
 import '../data/repository.dart';
+import '../data/sync_scope.dart';
 import '../domain/models.dart';
 import '../domain/statement.dart';
 
 const _uuid = Uuid();
+
+String userPreferenceCacheKey(String owner, String name) => 'pref:$owner:$name';
 
 enum SubmitKind { synced, queued, rejected }
 
@@ -53,10 +58,15 @@ final class AppController extends ChangeNotifier {
   String? loadError;
   bool offline = false;
   ThemeMode themeMode = ThemeMode.system;
+  AppBackground background = AppBackground.soft;
   bool ready = false;
+  bool hasTrustedSnapshot = false;
 
   StreamSubscription<AuthState>? _authSub;
   Timer? _timer;
+  final SingleFlight<void> _syncFlight = SingleFlight<void>();
+  final SingleFlight<Snapshot> _refreshFlight = SingleFlight<Snapshot>();
+  bool _fullRefreshRequested = false;
 
   User? get user => client.auth.currentUser;
   String get owner => user!.id;
@@ -67,15 +77,15 @@ final class AppController extends ChangeNotifier {
       outbox.where((e) => e.status != OutboxStatus.pending).length;
 
   Future<void> init() async {
-    final saved = await repo.local.readCache('pref:theme');
-    themeMode = ThemeMode.values.firstWhere(
-      (m) => m.name == saved,
-      orElse: () => ThemeMode.system,
-    );
     _authSub = client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut) {
         snapshot = Snapshot.empty();
+        hasTrustedSnapshot = false;
         outbox = const [];
+        offline = false;
+        loadError = null;
+        themeMode = ThemeMode.system;
+        background = AppBackground.soft;
         notifyListeners();
       }
     });
@@ -95,11 +105,30 @@ final class AppController extends ChangeNotifier {
   }
 
   Future<void> _enterSession() async {
-    final cached = await repo.loadCached(owner);
-    if (cached != null) snapshot = cached;
-    outbox = await repo.outbox(owner);
+    final sessionOwner = owner;
+    await _loadPersonalization(sessionOwner);
+    snapshot = Snapshot.empty();
+    hasTrustedSnapshot = false;
+    offline = false;
+    loadError = null;
+    try {
+      final cached = await repo.loadCached(sessionOwner);
+      if (cached != null) {
+        snapshot = cached;
+        hasTrustedSnapshot = true;
+      }
+    } catch (e) {
+      loadError = describeError(e);
+    }
+    try {
+      outbox = await repo.outbox(sessionOwner);
+    } catch (e) {
+      loadError ??= describeError(e);
+    }
     notifyListeners();
-    await sync();
+    // Show a valid local snapshot immediately; wait behind the startup gate
+    // until a remote snapshot is confirmed when no usable cache exists.
+    unawaited(sync());
   }
 
   // ---------------------------------------------------------------- auth
@@ -151,31 +180,72 @@ final class AppController extends ChangeNotifier {
       }
     }
     snapshot = Snapshot.empty();
+    hasTrustedSnapshot = false;
     outbox = const [];
+    offline = false;
+    loadError = null;
+    themeMode = ThemeMode.system;
+    background = AppBackground.soft;
     notifyListeners();
   }
 
   // ---------------------------------------------------------------- sync
 
-  Future<void> sync() async {
-    if (!signedIn) return;
+  Future<void> sync({bool refreshAll = true}) {
+    if (!signedIn) return Future<void>.value();
+    _fullRefreshRequested |= refreshAll;
+    return _syncFlight.run(_syncOnce);
+  }
+
+  Future<void> _syncOnce() async {
+    final refreshAll = _fullRefreshRequested;
+    _fullRefreshRequested = false;
     loading = true;
     notifyListeners();
     try {
+      final beforeFlush = await repo.outbox(owner);
       final res = await repo.flush(owner);
       offline = res.offline;
       outbox = await repo.outbox(owner);
-      if (!res.offline) {
-        snapshot = await repo.refresh(owner);
+      // A successful write may precede a later offline failure in the same
+      // ordered group. Refresh those confirmed writes even then; if the pull
+      // also fails, retain a full refresh request for the next sync attempt.
+      if ((refreshAll && !res.offline) || res.synced > 0) {
+        final tables = refreshAll
+            ? null
+            : _confirmedTables(beforeFlush, outbox);
+        snapshot = await _refreshFlight.run(
+          () => tables == null
+              ? repo.refresh(owner)
+              : repo.refreshTables(owner, tables),
+        );
+        hasTrustedSnapshot = true;
         loadError = null;
       }
     } catch (e) {
+      _fullRefreshRequested = true;
       offline = isNetworkError(e);
       loadError = offline ? null : describeError(e);
     } finally {
       loading = false;
       notifyListeners();
     }
+  }
+
+  Set<String>? _confirmedTables(
+    List<OutboxEntry> before,
+    List<OutboxEntry> after,
+  ) {
+    final remainingIds = after.map((entry) => entry.id).toSet();
+    final tables = <String>{};
+    for (final entry in before.where(
+      (entry) => !remainingIds.contains(entry.id),
+    )) {
+      final affected = tablesForSyncOperation(entry.op);
+      if (affected == null) return null;
+      tables.addAll(affected);
+    }
+    return tables.isEmpty ? null : tables;
   }
 
   Future<void> retryOutbox(String id) async {
@@ -190,9 +260,40 @@ final class AppController extends ChangeNotifier {
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
+    await repo.local.writeCache(_preferenceKey('theme'), mode.name);
     themeMode = mode;
-    await repo.local.writeCache('pref:theme', mode.name);
     notifyListeners();
+  }
+
+  Future<void> setBackground(AppBackground value) async {
+    await repo.local.writeCache(_preferenceKey('background'), value.name);
+    background = value;
+    notifyListeners();
+  }
+
+  String _preferenceKey(String name) =>
+      userPreferenceCacheKey(signedIn ? owner : 'guest', name);
+
+  Future<void> _loadPersonalization(String sessionOwner) async {
+    try {
+      final savedTheme = await repo.local.readCache(
+        userPreferenceCacheKey(sessionOwner, 'theme'),
+      );
+      themeMode = ThemeMode.values.firstWhere(
+        (mode) => mode.name == savedTheme,
+        orElse: () => ThemeMode.system,
+      );
+      final savedBackground = await repo.local.readCache(
+        userPreferenceCacheKey(sessionOwner, 'background'),
+      );
+      background = AppBackground.values.firstWhere(
+        (value) => value.name == savedBackground,
+        orElse: () => AppBackground.soft,
+      );
+    } catch (_) {
+      themeMode = ThemeMode.system;
+      background = AppBackground.soft;
+    }
   }
 
   // ---------------------------------------------------------------- core submit
@@ -212,10 +313,33 @@ final class AppController extends ChangeNotifier {
     label: label,
   );
 
-  /// Queue → try to send → report honestly what state the operation is in.
-  Future<SubmitOutcome> _submit(List<OutboxEntry> entries) async {
+  /// Persist locally first; ordinary saves then sync in the background.
+  Future<SubmitOutcome> _submit(
+    List<OutboxEntry> entries, {
+    bool waitForSync = false,
+  }) async {
     final group = entries.first.groupId;
     await repo.enqueue(entries);
+    // Local persistence is the save boundary. Publish the durable outbox state
+    // now, then let the existing serialized sync path do network work without
+    // keeping the form or caller waiting for a full snapshot download.
+    outbox = await repo.outbox(owner);
+    notifyListeners();
+    if (!waitForSync) {
+      unawaited(sync(refreshAll: false));
+      return const SubmitOutcome(
+        SubmitKind.queued,
+        'حُفظت محليًا ويجري إرسالها عند توفر الاتصال.',
+      );
+    }
+
+    return _finishSubmit(entries, group);
+  }
+
+  Future<SubmitOutcome> _finishSubmit(
+    List<OutboxEntry> entries,
+    String group,
+  ) async {
     final res = await repo.flush(owner, interactiveGroup: group);
     outbox = await repo.outbox(owner);
     if (res.rejectedMessage != null) {
@@ -242,7 +366,7 @@ final class AppController extends ChangeNotifier {
     }
     offline = false;
     try {
-      snapshot = await repo.refresh(owner);
+      snapshot = await _refreshFlight.run(() => repo.refresh(owner));
     } catch (_) {
       /* data is saved; the next refresh will catch up */
     }
@@ -427,7 +551,7 @@ final class AppController extends ChangeNotifier {
         'share_token': token,
         'token_hash': tokenHash(token),
       }, 'رابط كشف حساب ${c.name}'),
-    ]);
+    ], waitForSync: true);
     return (
       outcome: outcome,
       url: outcome.kind == SubmitKind.synced ? statementUrl(token) : null,

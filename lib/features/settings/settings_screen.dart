@@ -77,6 +77,27 @@ class SettingsScreen extends StatelessWidget {
             onSelectionChanged: (v) => c.setThemeMode(v.first),
           ),
           const SizedBox(height: Gap.m),
+          const Text('خلفية التطبيق'),
+          const SizedBox(height: Gap.s),
+          Wrap(
+            spacing: Gap.s,
+            runSpacing: Gap.s,
+            children: [
+              for (final option in [
+                (AppBackground.soft, 'هادئة', Color(0xFFF7F9FC)),
+                (AppBackground.blue, 'زرقاء', Color(0xFFEDF3FB)),
+                (AppBackground.emerald, 'زمردية', Color(0xFFECF7F4)),
+                (AppBackground.sand, 'دافئة', Color(0xFFFBF6E8)),
+              ])
+                ChoiceChip(
+                  avatar: CircleAvatar(backgroundColor: option.$3, radius: 8),
+                  label: Text(option.$2),
+                  selected: c.background == option.$1,
+                  onSelected: (_) => c.setBackground(option.$1),
+                ),
+            ],
+          ),
+          const SizedBox(height: Gap.m),
           const BlockedNote(
             'الأدوار (مالك/مدير/كاشير/أمين مخزن/محاسب): البنية جاهزة للتوسع لكن لا يوجد جدول أدوار ولا سياسات RLS لها.',
           ),

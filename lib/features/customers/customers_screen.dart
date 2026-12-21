@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
@@ -21,26 +23,59 @@ class CustomersScreen extends StatefulWidget {
 class _CustomersScreenState extends State<CustomersScreen> {
   String _query = '';
   _Filter _filter = _Filter.all;
+  Timer? _searchTimer;
+  Snapshot? _balanceSnapshot;
+  Map<String, Money> _balances = const {};
+  Snapshot? _listSnapshot;
+  String? _listQuery;
+  _Filter? _listFilter;
+  List<Customer> _filteredCustomers = const [];
+
+  void _search(String value) {
+    _searchTimer?.cancel();
+    _searchTimer = Timer(const Duration(milliseconds: 180), () {
+      if (mounted) setState(() => _query = value);
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = AppScope.of(context);
     final s = c.snapshot;
-    final balances = allBalances(s);
+    if (!identical(_balanceSnapshot, s)) {
+      _balanceSnapshot = s;
+      _balances = allBalances(s);
+      _listSnapshot = null;
+    }
+    final balances = _balances;
     final q = _query.trim().toLowerCase();
-    final list = s.customers.where((x) {
-      final b = balances[x.id]!;
-      final ok = switch (_filter) {
-        _Filter.all => !x.archived,
-        _Filter.debtors => !x.archived && b.isPositive,
-        _Filter.settled => !x.archived && !b.isPositive,
-        _Filter.archived => x.archived,
-      };
-      if (!ok) return false;
-      return q.isEmpty ||
-          x.name.toLowerCase().contains(q) ||
-          (x.phone ?? '').contains(q);
-    }).toList()..sort((a, b) => balances[b.id]!.compareTo(balances[a.id]!));
+    if (!identical(_listSnapshot, s) ||
+        _listQuery != q ||
+        _listFilter != _filter) {
+      _listSnapshot = s;
+      _listQuery = q;
+      _listFilter = _filter;
+      _filteredCustomers = s.customers.where((x) {
+        final b = balances[x.id]!;
+        final ok = switch (_filter) {
+          _Filter.all => !x.archived,
+          _Filter.debtors => !x.archived && b.isPositive,
+          _Filter.settled => !x.archived && !b.isPositive,
+          _Filter.archived => x.archived,
+        };
+        if (!ok) return false;
+        return q.isEmpty ||
+            x.name.toLowerCase().contains(q) ||
+            (x.phone ?? '').contains(q);
+      }).toList()..sort((a, b) => balances[b.id]!.compareTo(balances[a.id]!));
+    }
+    final list = _filteredCustomers;
 
     return Scaffold(
       appBar: AppBar(title: const Text('الزبائن')),
@@ -58,7 +93,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 context,
                 'بحث بالاسم أو الهاتف',
               ).copyWith(prefixIcon: const Icon(Icons.search)),
-              onChanged: (v) => setState(() => _query = v),
+              onChanged: _search,
             ),
           ),
           SingleChildScrollView(

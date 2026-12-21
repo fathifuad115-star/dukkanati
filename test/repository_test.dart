@@ -1,5 +1,6 @@
 import 'package:dukkanati/data/ports.dart';
 import 'package:dukkanati/data/repository.dart';
+import 'package:dukkanati/domain/calculations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fakes.dart';
@@ -25,6 +26,37 @@ void main() {
     expect(remote.executed, ['create_customer_sale', 'insert_transaction']);
     expect(await repo.outbox('u1'), isEmpty);
   });
+
+  test(
+    'enqueue durably queues operations without waiting for remote writes',
+    () async {
+      final local = InMemoryLocal();
+      final remote = FakeRemote();
+      final repo = LedgerRepository(local, remote);
+
+      await repo.enqueue([
+        entry('save-1', 'group-1', 'insert_customer'),
+        entry('save-2', 'group-1', 'insert_transaction'),
+      ]);
+
+      expect(remote.executed, isEmpty);
+      expect((await repo.outbox('u1')).map((e) => e.id), ['save-1', 'save-2']);
+    },
+  );
+
+  test(
+    'enqueue failure is propagated and nothing is reported as queued',
+    () async {
+      local.enqueueFailure = StateError('local write failed');
+
+      await expectLater(
+        repo.enqueue([entry('not-saved', 'group', 'insert_customer')]),
+        throwsA(isA<StateError>()),
+      );
+      expect(await repo.outbox('u1'), isEmpty);
+      expect(remote.executed, isEmpty);
+    },
+  );
 
   test(
     'network failure keeps operations pending (never marks them synced)',
@@ -193,4 +225,201 @@ void main() {
     expect(cached?.syncedAt, isNotNull);
     expect(await repo.loadCached('other-user'), isNull);
   });
+
+  test(
+    'targeted refresh updates requested cached table and keeps the rest',
+    () async {
+      remote.tables = {
+        'customers': [
+          {
+            'id': 'c1',
+            'name': 'Before',
+            'opening_balance': 0,
+            'deleted': false,
+          },
+        ],
+        'products': [
+          {'id': 'p1', 'name': 'Product', 'sale_price': 4, 'qty_on_hand': 3},
+        ],
+      };
+      await repo.refresh('u1');
+      remote.tables['customers'] = [
+        {'id': 'c1', 'name': 'After', 'opening_balance': 0, 'deleted': false},
+      ];
+
+      final updated = await repo.refreshTables('u1', {'customers'});
+      final cached = (await repo.loadCached('u1'))!;
+
+      expect(remote.fullPulls, 1);
+      expect(remote.tablePulls, [
+        <String>{'customers'},
+      ]);
+      expect(updated.customers.single.name, 'After');
+      expect(cached.customers.single.name, 'After');
+      expect(cached.products.single.name, 'Product');
+    },
+  );
+
+  test(
+    'targeted refresh falls back to full pull without a complete cache',
+    () async {
+      remote.tables = {
+        'customers': [
+          {
+            'id': 'c1',
+            'name': 'Customer',
+            'opening_balance': 0,
+            'deleted': false,
+          },
+        ],
+      };
+
+      final snapshot = await repo.refreshTables('u1', {'customers'});
+
+      expect(remote.fullPulls, 1);
+      expect(remote.tablePulls, isEmpty);
+      expect(snapshot.customers.single.id, 'c1');
+    },
+  );
+
+  test(
+    'targeted refreshes compose and a full refresh replaces the overlay',
+    () async {
+      remote.tables = {
+        'customers': [
+          {
+            'id': 'c1',
+            'name': 'Customer 1',
+            'opening_balance': 0,
+            'deleted': false,
+          },
+        ],
+        'products': [
+          {'id': 'p1', 'name': 'Product 1', 'sale_price': 4, 'qty_on_hand': 3},
+        ],
+      };
+      await repo.refresh('u1');
+
+      remote.tables['customers'] = [
+        {
+          'id': 'c1',
+          'name': 'Updated customer',
+          'opening_balance': 0,
+          'deleted': false,
+        },
+      ];
+      await repo.refreshTables('u1', {'customers'});
+
+      remote.tables['products'] = [
+        {
+          'id': 'p1',
+          'name': 'Updated product',
+          'sale_price': 4,
+          'qty_on_hand': 3,
+        },
+      ];
+      await repo.refreshTables('u1', {'products'});
+
+      final composed = (await repo.loadCached('u1'))!;
+      expect(composed.customers.single.name, 'Updated customer');
+      expect(composed.products.single.name, 'Updated product');
+
+      remote.tables['customers'] = [
+        {
+          'id': 'c1',
+          'name': 'Full refresh customer',
+          'opening_balance': 0,
+          'deleted': false,
+        },
+      ];
+      await repo.refresh('u1');
+
+      final replaced = (await repo.loadCached('u1'))!;
+      expect(replaced.customers.single.name, 'Full refresh customer');
+      expect(replaced.products.single.name, 'Updated product');
+    },
+  );
+
+  test('a valid empty cache is a trusted empty snapshot', () async {
+    await repo.refresh('u1');
+
+    final cached = await repo.loadCached('u1');
+
+    expect(cached, isNotNull);
+    expect(cached!.customers, isEmpty);
+    expect(cached.products, isEmpty);
+    expect(cached.transactions, isEmpty);
+  });
+
+  test('corrupt cache is ignored and a later refresh replaces it', () async {
+    await local.writeCache('snapshot:u1', '{not valid json');
+
+    expect(await repo.loadCached('u1'), isNull);
+
+    remote.tables = {
+      'customers': [
+        {
+          'id': 'c1',
+          'name': 'Customer',
+          'opening_balance': 0,
+          'deleted': false,
+        },
+      ],
+    };
+    await repo.refresh('u1');
+
+    expect((await repo.loadCached('u1'))?.customers.single.id, 'c1');
+  });
+
+  test(
+    'failed remote refresh leaves pending outbox operations intact',
+    () async {
+      await repo.enqueue([entry('pending-1', 'g1', 'insert_transaction')]);
+      remote.pullFailure = Exception('SocketException: Failed host lookup');
+
+      await expectLater(repo.refresh('u1'), throwsException);
+
+      final pending = await repo.outbox('u1');
+      expect(pending.single.id, 'pending-1');
+      expect(pending.single.status, OutboxStatus.pending);
+    },
+  );
+
+  test(
+    'cache round-trip preserves calculated metrics for the same data',
+    () async {
+      remote.tables = {
+        'customers': [
+          {
+            'id': 'c1',
+            'name': 'Customer',
+            'opening_balance': 10,
+            'deleted': false,
+          },
+        ],
+        'transactions': [
+          {
+            'id': 't1',
+            'customer_id': 'c1',
+            'type': 'payment',
+            'amount': 3,
+            'occurred_at': '2026-05-10T10:00:00Z',
+            'voided': false,
+          },
+        ],
+      };
+      final fresh = await repo.refresh('u1');
+      final cached = (await repo.loadCached('u1'))!;
+      final period = Period(DateTime(2026, 1, 1), DateTime(2027, 1, 1), 'all');
+
+      expect(
+        computeMetrics(cached, period).cashCollected.cents,
+        computeMetrics(fresh, period).cashCollected.cents,
+      );
+      expect(
+        computeMetrics(cached, period).receivables.cents,
+        computeMetrics(fresh, period).receivables.cents,
+      );
+    },
+  );
 }

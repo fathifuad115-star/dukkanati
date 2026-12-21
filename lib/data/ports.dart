@@ -58,5 +58,6 @@ abstract interface class LocalPort {
 
 abstract interface class RemotePort {
   Future<RawTables> pullAll(String owner);
+  Future<RawTables> pullTables(String owner, Set<String> tables);
   Future<void> execute(String op, Map<String, dynamic> payload);
 }

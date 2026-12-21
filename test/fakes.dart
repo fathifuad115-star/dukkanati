@@ -5,9 +5,11 @@ class InMemoryLocal implements LocalPort {
   final List<OutboxEntry> _entries = [];
   final Map<String, String> _cache = {};
   int _seq = 0;
+  Object? enqueueFailure;
 
   @override
   Future<void> enqueueAll(List<OutboxEntry> entries) async {
+    if (enqueueFailure case final error?) throw error;
     for (final e in entries) {
       if (_entries.any((x) => x.id == e.id)) continue;
       _entries.add(
@@ -49,7 +51,10 @@ class InMemoryLocal implements LocalPort {
 
 class FakeRemote implements RemotePort {
   final List<String> executed = [];
+  final List<Set<String>> tablePulls = [];
+  int fullPulls = 0;
   Object? Function(String op, Map<String, dynamic> payload)? failWith;
+  Object? pullFailure;
   RawTables tables = {};
 
   @override
@@ -60,7 +65,18 @@ class FakeRemote implements RemotePort {
   }
 
   @override
-  Future<RawTables> pullAll(String owner) async => tables;
+  Future<RawTables> pullAll(String owner) async {
+    fullPulls++;
+    if (pullFailure case final error?) throw error;
+    return tables;
+  }
+
+  @override
+  Future<RawTables> pullTables(String owner, Set<String> requested) async {
+    tablePulls.add(Set<String>.of(requested));
+    if (pullFailure case final error?) throw error;
+    return {for (final table in requested) table: tables[table] ?? []};
+  }
 }
 
 OutboxEntry entry(String id, String group, String op, {String owner = 'u1'}) =>

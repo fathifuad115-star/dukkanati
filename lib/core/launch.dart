@@ -19,8 +19,16 @@ Future<bool> openWhatsApp(String? phone, String text) async {
 }
 
 /// Opens the device SMS app with a prepared message. Nothing is sent automatically.
-Future<bool> openSms(String? phone, String text) async {
+String? normalizedSmsRecipient(String? phone) {
   final number = (phone ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
+  final digitCount = number.replaceAll(RegExp(r'[^0-9]'), '').length;
+  if (digitCount < 6 || number.indexOf('+', 1) >= 0) return null;
+  return number;
+}
+
+Future<bool> openSms(String? phone, String text) async {
+  final number = normalizedSmsRecipient(phone);
+  if (number == null) return false;
   final uri = Uri.parse('sms:$number?body=${Uri.encodeComponent(text)}');
   try {
     return await launchUrl(uri, mode: LaunchMode.externalApplication);

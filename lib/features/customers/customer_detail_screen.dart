@@ -83,96 +83,134 @@ class CustomerDetailScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(Gap.m),
-        children: [
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'الرصيد المستحق',
-                  style: Theme.of(context).textTheme.labelLarge,
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(Gap.m),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'الرصيد المستحق',
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                      MoneyText(
+                        balance,
+                        debtIsBad: true,
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      const Divider(),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _Mini('مجموع المشتريات/الديون', formatMoney(debts)),
+                          _Mini('مجموع الدفعات', formatMoney(pays)),
+                          _Mini(
+                            'افتتاحي',
+                            formatMoney(customer.openingBalance),
+                          ),
+                        ],
+                      ),
+                      if (customer.phone != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: Gap.s),
+                          child: Text(
+                            'الهاتف: ${customer.phone}',
+                            textDirection: TextDirection.ltr,
+                          ),
+                        ),
+                      if (customer.archived)
+                        const Padding(
+                          padding: EdgeInsets.only(top: Gap.s),
+                          child: Text('مؤرشف'),
+                        ),
+                    ],
+                  ),
                 ),
-                MoneyText(
-                  balance,
-                  debtIsBad: true,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const Divider(),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: Gap.s,
+                  runSpacing: Gap.xs,
                   children: [
-                    _Mini('مجموع المشتريات/الديون', formatMoney(debts)),
-                    _Mini('مجموع الدفعات', formatMoney(pays)),
-                    _Mini('افتتاحي', formatMoney(customer.openingBalance)),
+                    FilledButton.icon(
+                      onPressed: () =>
+                          _paymentSheet(context, customer, balance),
+                      icon: const Icon(Icons.payments_outlined),
+                      label: const Text('تسجيل دفعة'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _debtSheet(context, customer),
+                      icon: const Icon(Icons.add_card),
+                      label: const Text('تسجيل دين'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _statementPeriod(context, customer, txs),
+                      icon: const Icon(Icons.picture_as_pdf_outlined),
+                      label: const Text('كشف حساب PDF'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _linkSheet(context, customer),
+                      icon: const Icon(Icons.link),
+                      label: const Text('رابط الكشف'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _message(
+                        context,
+                        customer,
+                        balance,
+                        link,
+                        whatsapp: true,
+                      ),
+                      icon: const Icon(Icons.chat_outlined),
+                      label: const Text('واتساب'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _message(
+                        context,
+                        customer,
+                        balance,
+                        link,
+                        whatsapp: false,
+                      ),
+                      icon: const Icon(Icons.sms_outlined),
+                      label: const Text('SMS'),
+                    ),
                   ],
                 ),
-                if (customer.phone != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Gap.s),
-                    child: Text(
-                      'الهاتف: ${customer.phone}',
-                      textDirection: TextDirection.ltr,
-                    ),
-                  ),
-                if (customer.archived)
-                  const Padding(
-                    padding: EdgeInsets.only(top: Gap.s),
-                    child: Text('مؤرشف'),
-                  ),
-              ],
+                const SizedBox(height: Gap.m),
+                Text(
+                  'سجل الحركات',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ]),
             ),
           ),
-          Wrap(
-            spacing: Gap.s,
-            runSpacing: Gap.xs,
-            children: [
-              FilledButton.icon(
-                onPressed: () => _paymentSheet(context, customer, balance),
-                icon: const Icon(Icons.payments_outlined),
-                label: const Text('تسجيل دفعة'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _debtSheet(context, customer),
-                icon: const Icon(Icons.add_card),
-                label: const Text('تسجيل دين'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _statementPeriod(context, customer, txs),
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: const Text('كشف حساب PDF'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _linkSheet(context, customer),
-                icon: const Icon(Icons.link),
-                label: const Text('رابط الكشف'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    _message(context, customer, balance, link, whatsapp: true),
-                icon: const Icon(Icons.chat_outlined),
-                label: const Text('واتساب'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    _message(context, customer, balance, link, whatsapp: false),
-                icon: const Icon(Icons.sms_outlined),
-                label: const Text('SMS'),
-              ),
-            ],
-          ),
-          const SizedBox(height: Gap.m),
-          Text('سجل الحركات', style: Theme.of(context).textTheme.titleMedium),
           if (txs.isEmpty)
-            const SizedBox(
-              height: 120,
-              child: EmptyState(
-                icon: Icons.receipt_outlined,
-                title: 'لا توجد حركات',
+            const SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: Gap.m),
+              sliver: SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 120,
+                  child: EmptyState(
+                    icon: Icons.receipt_outlined,
+                    title: 'لا توجد حركات',
+                  ),
+                ),
               ),
             ),
-          for (final t in txs) _TxTile(tx: t, customer: customer),
+          if (txs.isNotEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.m),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) =>
+                      _TxTile(tx: txs[index], customer: customer),
+                  childCount: txs.length,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -475,6 +513,7 @@ class CustomerDetailScreen extends StatelessWidget {
   }) async {
     final c = AppScope.of(context);
     final store = c.snapshot.storeName;
+    final canSms = normalizedSmsRecipient(customer.phone) != null;
     final controller = TextEditingController(
       text: debtReminderMessage(
         customerName: customer.name,
@@ -533,15 +572,26 @@ class CustomerDetailScreen extends StatelessWidget {
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () async {
-                    final ok = whatsapp
-                        ? await openWhatsApp(customer.phone, controller.text)
-                        : await openSms(customer.phone, controller.text);
-                    if (!ctx.mounted) return;
-                    if (!ok) snack(ctx, 'تعذّر فتح التطبيق', error: true);
-                  },
+                  onPressed: !whatsapp && !canSms
+                      ? null
+                      : () async {
+                          final ok = whatsapp
+                              ? await openWhatsApp(
+                                  customer.phone,
+                                  controller.text,
+                                )
+                              : await openSms(customer.phone, controller.text);
+                          if (!ctx.mounted) return;
+                          if (!ok) snack(ctx, 'تعذّر فتح التطبيق', error: true);
+                        },
                   icon: Icon(whatsapp ? Icons.chat : Icons.sms),
-                  label: Text(whatsapp ? 'فتح واتساب' : 'فتح الرسائل'),
+                  label: Text(
+                    whatsapp
+                        ? 'فتح واتساب'
+                        : canSms
+                        ? 'فتح الرسائل'
+                        : 'رقم هاتف غير صالح',
+                  ),
                 ),
               ),
               const SizedBox(width: Gap.s),

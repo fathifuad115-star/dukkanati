@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -92,6 +92,8 @@ jobs:
         run: python3 tool/patch_android.py
       - name: Launcher icons
         run: dart run flutter_launcher_icons
+      - name: Build debug APK
+        run: flutter build apk --debug
       - name: Build release APK
         run: flutter build apk --release
       - name: Show application id

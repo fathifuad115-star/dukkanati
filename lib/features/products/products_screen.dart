@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -23,19 +24,52 @@ class _ProductsScreenState extends State<ProductsScreen> {
   String? _category;
   bool _grid = false;
   bool _archived = false;
+  Timer? _searchTimer;
+  Snapshot? _listSnapshot;
+  List<String> _categories = const [];
+  String? _listQuery;
+  String? _listCategory;
+  bool? _listArchived;
+  List<Product> _filteredProducts = const [];
+
+  void _search(String value) {
+    _searchTimer?.cancel();
+    _searchTimer = Timer(const Duration(milliseconds: 180), () {
+      if (mounted) setState(() => _query = value);
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = AppScope.of(context);
     final s = c.snapshot;
-    final categories = {for (final p in s.products) p.category}.toList()
-      ..sort();
+    if (!identical(_listSnapshot, s)) {
+      _listSnapshot = s;
+      _categories = {for (final p in s.products) p.category}.toList()..sort();
+      _listQuery = null;
+    }
+    final categories = _categories;
     final q = _query.trim().toLowerCase();
-    final list = s.products.where((p) {
-      if (p.active == _archived) return false;
-      if (_category != null && p.category != _category) return false;
-      return q.isEmpty || p.name.toLowerCase().contains(q);
-    }).toList()..sort((a, b) => a.name.compareTo(b.name));
+    if (!identical(_listSnapshot, s) ||
+        _listQuery != q ||
+        _listCategory != _category ||
+        _listArchived != _archived) {
+      _listQuery = q;
+      _listCategory = _category;
+      _listArchived = _archived;
+      _filteredProducts = s.products.where((p) {
+        if (p.active == _archived) return false;
+        if (_category != null && p.category != _category) return false;
+        return q.isEmpty || p.name.toLowerCase().contains(q);
+      }).toList()..sort((a, b) => a.name.compareTo(b.name));
+    }
+    final list = _filteredProducts;
 
     return Scaffold(
       appBar: AppBar(
@@ -67,7 +101,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 context,
                 'بحث بالاسم',
               ).copyWith(prefixIcon: const Icon(Icons.search)),
-              onChanged: (v) => setState(() => _query = v),
+              onChanged: _search,
             ),
           ),
           if (categories.length > 1)

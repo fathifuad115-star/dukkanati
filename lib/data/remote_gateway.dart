@@ -13,31 +13,40 @@ final class SupabaseGateway implements RemotePort {
 
   @override
   Future<RawTables> pullAll(String owner) async {
-    final out = <String, List<Map<String, dynamic>>>{};
-    for (final table in kTables) {
-      final rows = <Map<String, dynamic>>[];
-      var orderBy = table == 'store_settings' ? 'owner' : 'id';
-      for (var offset = 0; ; offset += 1000) {
-        List<dynamic> page;
-        try {
-          page = await _page(table, owner, orderBy, offset);
-        } on PostgrestException catch (e) {
-          // 42703 = undefined column. The legacy audit does not prove that every
-          // table (e.g. sale_items) has an `id`; fall back to the one column the
-          // app already requires on that table, instead of failing the whole sync.
-          if (e.code == '42703' && orderBy == 'id' && table == 'sale_items') {
-            orderBy = 'transaction_id';
-            page = await _page(table, owner, orderBy, offset);
-          } else {
-            rethrow;
-          }
-        }
-        rows.addAll(List<Map<String, dynamic>>.from(page));
-        if (page.length < 1000) break;
-      }
-      out[table] = rows;
+    return pullTables(owner, kTables.toSet());
+  }
+
+  @override
+  Future<RawTables> pullTables(String owner, Set<String> tables) async {
+    if (!kTables.toSet().containsAll(tables)) {
+      throw ArgumentError('Unknown snapshot table requested');
     }
-    return out;
+    return {for (final table in tables) table: await _pullTable(table, owner)};
+  }
+
+  Future<List<Map<String, dynamic>>> _pullTable(
+    String table,
+    String owner,
+  ) async {
+    final rows = <Map<String, dynamic>>[];
+    var orderBy = table == 'store_settings' ? 'owner' : 'id';
+    for (var offset = 0; ; offset += 1000) {
+      List<dynamic> page;
+      try {
+        page = await _page(table, owner, orderBy, offset);
+      } on PostgrestException catch (e) {
+        // sale_items has no guaranteed id column in the legacy schema.
+        if (e.code == '42703' && orderBy == 'id' && table == 'sale_items') {
+          orderBy = 'transaction_id';
+          page = await _page(table, owner, orderBy, offset);
+        } else {
+          rethrow;
+        }
+      }
+      rows.addAll(List<Map<String, dynamic>>.from(page));
+      if (page.length < 1000) break;
+    }
+    return rows;
   }
 
   Future<List<dynamic>> _page(
