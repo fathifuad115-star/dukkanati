@@ -23,15 +23,24 @@ void main() {
     },
   );
 
-  test('built-in backgrounds change the scaffold surface without changing brand', () {
-    final light = AppBackground.values
-        .map((background) => buildTheme(Brightness.light, background: background))
-        .toList();
+  test(
+    'built-in backgrounds change the scaffold surface without changing brand',
+    () {
+      final light = AppBackground.values
+          .map(
+            (background) =>
+                buildTheme(Brightness.light, background: background),
+          )
+          .toList();
 
-    expect(light.map((theme) => theme.scaffoldBackgroundColor).toSet(), hasLength(4));
-    for (final theme in light) {
-      expect(theme.colorScheme.tertiary, Brand.gold);
-      expect(theme.colorScheme.surfaceContainerHighest, Colors.white);
-    }
-  });
+      expect(
+        light.map((theme) => theme.scaffoldBackgroundColor).toSet(),
+        hasLength(4),
+      );
+      for (final theme in light) {
+        expect(theme.colorScheme.tertiary, Brand.gold);
+        expect(theme.colorScheme.surfaceContainerHighest, Colors.white);
+      }
+    },
+  );
 }

@@ -283,18 +283,13 @@ final class AppController extends ChangeNotifier {
 
   Future<void> _loadPersonalization(String sessionOwner) async {
     try {
-      var savedTheme = await repo.local.readCache(
-        'pref:$sessionOwner:theme',
-      );
+      var savedTheme = await repo.local.readCache('pref:$sessionOwner:theme');
       // Carry the existing global theme preference to the first signed-in
       // account once. Subsequent accounts use isolated keys.
       if (savedTheme == null) {
         savedTheme = await repo.local.readCache('pref:theme');
         if (savedTheme != null) {
-          await repo.local.writeCache(
-            'pref:$sessionOwner:theme',
-            savedTheme,
-          );
+          await repo.local.writeCache('pref:$sessionOwner:theme', savedTheme);
         }
       }
       themeMode = ThemeMode.values.firstWhere(
