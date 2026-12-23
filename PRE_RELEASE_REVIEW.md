@@ -1,52 +1,51 @@
-# Pre-release review (static, no Flutter/Dart SDK, no network)
+# Pre-release review (source review + GitHub Actions evidence)
 
-**Nothing was compiled, analyzed or run in this review.** `flutter analyze`, `flutter test` and the APK build have
-not been executed by anyone; the first CI run is the first real check. No database was touched.
+Reviewed after PR #7 was merged to `main` at `3681728787762407a2ad3edff2a5567e4fedad3c`.
+No production database or Supabase settings were accessed or modified. GitHub Actions results are recorded in
+`TEST_REPORT.md`; live Supabase and physical-device behavior remain unverified.
 
-## Fixed in code
-1. **Lost/misreported sale (critical).** A sale + payment-at-sale group where the sale reached the server and the
-   payment was then refused was reported as "rejected, nothing saved" and the whole group was dropped. The user would
-   re-enter it and create a duplicate sale. Now a partly-sent group is kept as `failed` in the Sync Center and the user
-   is told not to re-enter it (`repository.dart`, `app_controller.dart`).
-2. **Concurrent flush** (45 s timer vs. a user save) silently returned "nothing done", leaving the new operation queued
-   until the next tick. Flushes are now serialized and the later caller flushes what it queued.
-3. **Replay after a crash** (server committed, app killed before the local delete): RPCs answering with a duplicate id
-   (23505) are now treated as already applied, not as a failure (`remote_gateway.dart`).
-4. **Silent no-op updates:** void/update/share-token updates matching no row (wrong id, RLS) counted as synced. They
-   now raise an error.
-5. **Pull robustness:** `sale_items` paging falls back to `transaction_id` if it has no `id` column (the audit does not prove one).
-6. **Money input:** "1,500" was parsed as 1.5; now 1500. Parsing is exact (no float), more than 2 decimals is rejected.
-7. **Sign-out offline** now still ends the local session. Added PGRST303 to auth-expiry detection.
-8. **PDF RTL:** numbers/money/dates/Latin text are laid out LTR inside RTL cells so "-5.00 ₪" keeps its sign position.
-9. **CI:** format check is mandatory (+ manual "Format code" workflow); least-privilege permissions; concurrency and
-   timeouts; release job split out with write access; tag builds fail without signing secrets.
-10. **Android:** package id (`com.dukkanati.dukkanati`) asserted in `tool/patch_android.py`. INTERNET permission and
-    `<queries>` were already patched; no other permissions are requested. Tag builds now validate all four signing secrets, not merely the presence of a generated properties file.
-11. **SQL proposals (still NOT applied):** added revoke/grant for SECURITY DEFINER functions, `paid <= total` check,
-    idempotent trigger creation, and honest rollback warnings (005, 006 drop data; 004 rollback fails once
-    `adjustment_out` rows exist).
-12. **RASEED statement page:** replacement page prepared in `docs/statement/` (generic renderer, not run). Default URL unchanged.
-13. New regression tests for items 1-3, 6 (not executed).
+## Changes and protections in the repository
 
-## Reviewed, no change needed
-Balance, cash, COGS, revenue/profit separation and statement running balance are consistent with the documented
-legacy rules; voided entries are excluded everywhere; Arabic locale gives RTL at app level; the launcher icon is
-1024x1024 PNG (flutter_launcher_icons runs in CI).
+1. Partly-sent outbox groups remain visible as failed, preventing a user from re-entering a sale whose separate
+   immediate payment failed.
+2. Outbox flushes are serialized; a later caller waits and flushes the operations it queued.
+3. RPC replay handling treats a 23505 as success only when its details match the exact expected operation ID.
+   Unrelated unique violations remain failures (`remote_gateway.dart`; regression tests passed in CI).
+4. Updates and void operations that match no row raise an error instead of being counted as synced.
+5. `sale_items` paging falls back to `transaction_id` if ordering by `id` fails with 42703.
+6. Money input parsing handles thousands separators and rejects unsupported precision.
+7. Offline sign-out ends the local session. Pending outbox data remains stored by owner.
+8. CI runs formatting, analysis, tests, and APK builds; release signing requires all four configured secrets.
+9. The Android package ID is guarded by `tool/patch_android.py`.
+10. SQL files under `docs/sql/` are proposals only; none have been applied.
 
-## Pending / blockers (need you or production access)
-- **First CI run:** `dart format` has never been run. Run the "Format code" workflow once (or `dart format .`) before/after
-  the first push, otherwise the mandatory format step fails.
-- **Dart SDK constraint `>=3.12.0`** and all dependency versions are copied from the legacy pubspec, unverified. If `pub get`
-  fails, lower the SDK bound. Commit `pubspec.lock` after the first successful `pub get`.
-- **Read-only checks on the live DB** (never performed): RLS policies, exact RPC signatures, whether the RPCs short-circuit
-  on a repeated id, `sale_items` columns, `statement()` return shape, auth settings.
-- **UPDATE:** the UI now states that balances/stock are server-confirmed only and exclude pending operations; payment-at-sale is labelled non-atomic with a safe alternative.
-- **No optimistic overlay:** offline-queued sales/payments do not change balances or stock on screen until synced. Showing
-  them needs a design decision (it touches the snapshot/calculation layer), so it was left alone.
-- **Discarding a partial group:** the Sync Center now warns that deleting the remaining queued operations does not undo
-  any earlier operation already accepted by the server (for example, a sale whose separate payment failed).
-- **Partial payment-at-sale is two operations**, not atomic, until `docs/sql/001` is approved and applied.
-- **Statement page:** deploy `docs/statement/` and set `STATEMENT_BASE_URL`; verify the RPC shape and run the anonymous-browser isolation test.
-- **Signing:** run the keystore workflow, add the four secrets; back them up.
-- **Publishable key and project URL are committed as defaults** (publishable by design, not a secret). Confirm RLS before making the repo public.
-- Arabic PDF shaping and the LTR change need a visual check on a real generated PDF.
+## Static review findings
+
+- The app configuration contains the intended Supabase URL and a `sb_publishable_` client key. A tracked-file search
+  found no service-role or `sb_secret` key.
+- SQLite cache and outbox are stored in the app database directory. Cache keys and outbox reads are owner-scoped;
+  sign-out clears active in-memory state while durable per-owner outbox data remains on disk.
+- The manifest is generated in CI. `tool/patch_android.py` currently does not specify a backup policy. Android's
+  [documented default `allowBackup` value is `true`](https://developer.android.com/guide/topics/manifest/application-element#allowbackup); choosing exclusions or disabling backup can affect recovery of unsynced
+  outbox data, so no backup setting was changed in this review.
+- Share tokens are generated from 32 cryptographically secure random bytes and a SHA-256 hash is sent for storage.
+  Expiry and server-side validation cannot be confirmed without the live `statement()` definition.
+- Sale and immediate payment remain two ordered operations, not one server transaction. The SQL proposal in
+  `docs/sql/001_sale_with_payment.sql` is not safe to apply until the live sale RPC definition and constraints are
+  read and the migration is approved.
+
+## Pending / blockers
+
+- **Main APK build:** the post-merge run passed Format, Analyze, and Tests, but stopped at `Require signing secrets on
+  main` before building. The repository has zero Actions secrets; the workflow requires `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Add them following `docs/SIGNING.md`.
+  No signing values were created or inspected here.
+- **Live Supabase read-only review:** RLS policies, storage policies, SECURITY DEFINER grants, exact RPC definitions and
+  replay behavior, statement return shape/expiry, and auth settings need access to the actual project. Existing SQL
+  and audit notes are file-derived only; no SQL was executed.
+- **Statement page:** `docs/statement/` is not confirmed deployed; the app still defaults to the legacy URL. Confirm
+  the live RPC response and run an anonymous-browser isolation test before switching deployment.
+- **Device/UI:** physical Android installation, SQLite behavior on-device, Arabic PDF shaping, and end-to-end statement
+  sharing remain unverified. Browser control was unavailable in this session.
+
+See `TEST_REPORT.md` for the exact CI run IDs and results.
