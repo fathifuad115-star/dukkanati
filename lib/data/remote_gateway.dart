@@ -131,16 +131,17 @@ final class SupabaseGateway implements RemotePort {
 
   /// RPCs carry a client-generated id (p_transaction_id / p_movement_id). If the app
   /// was killed after the server committed but before the local queue entry was
-  /// deleted, the replay hits the primary key (SQLSTATE 23505). That means the
-  /// operation is ALREADY applied, so it is treated as success rather than as a
-  /// failure that would invite a manual retry or a duplicate entry.
+  /// deleted, the replay may hit the operation id primary key (SQLSTATE 23505).
+  /// Only that exact id collision is treated as already applied. Other unique
+  /// violations must remain failures so the outbox does not lose the operation.
   /// (Whether the RPCs also short-circuit on a repeated id is UNVERIFIED: the
   /// legacy SQL is not part of this repository. See DATABASE_COMPATIBILITY.md.)
   Future<void> _rpcOnce(String fn, Map<String, dynamic> params) async {
     try {
       await client.rpc(fn, params: params);
     } on PostgrestException catch (e) {
-      if (e.code == '23505') return;
+      final expectedId = params['p_transaction_id'] ?? params['p_movement_id'];
+      if (isRpcReplayOfOperationId(e, expectedId)) return;
       rethrow;
     }
   }
@@ -186,4 +187,16 @@ final class SupabaseGateway implements RemotePort {
         );
     return client.storage.from('shop-assets').getPublicUrl(path);
   }
+}
+
+/// A unique violation is idempotent only when PostgreSQL reports that the
+/// exact operation id already exists. Do not treat unrelated unique
+/// constraints (for example, a different business key) as successful replays.
+bool isRpcReplayOfOperationId(PostgrestException error, Object? expectedId) {
+  if (error.code != '23505' || expectedId is! String || expectedId.isEmpty) {
+    return false;
+  }
+  final details = error.details;
+  return details is String &&
+      details.trim() == 'Key (id)=($expectedId) already exists.';
 }
