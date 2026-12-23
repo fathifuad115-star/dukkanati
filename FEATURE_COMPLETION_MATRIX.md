@@ -1,6 +1,6 @@
 # Feature completion matrix
-Statuses: NOT STARTED · IN PROGRESS · IMPLEMENTED (code written, never compiled/run) · TESTED · VERIFIED · BLOCKED (needs DB migration)
-No feature is TESTED or VERIFIED yet.
+Statuses: NOT STARTED · IN PROGRESS · IMPLEMENTED · TESTED (automated CI passed) · VERIFIED (production/device behavior confirmed) · BLOCKED (needs DB migration)
+Automated test status is based on the PR #7 CI run; live Supabase and physical-device behavior remain unverified.
 
 | Area | Feature | Status | Note |
 |---|---|---|---|
@@ -29,4 +29,4 @@ No feature is TESTED or VERIFIED yet.
 | Security | RLS-based, no privileged keys in app | IMPLEMENTED | RLS state UNVERIFIED on live DB |
 | Audit log | | BLOCKED | docs/sql/006 |
 | Roles | | BLOCKED | docs/sql/007 (design only) |
-| Android | Branding, icon, APK build via CI | IN PROGRESS | never built; package id guarded (com.dukkanati.dukkanati); tag builds refuse debug signing |
+| Android | Branding, icon, APK build via CI | TESTED | PR #7 CI APK job passed; package id guarded (com.dukkanati.dukkanati). Post-merge main run passed verify but stopped before APK build because all four signing secrets are absent. Production release signing remains unverified. |
