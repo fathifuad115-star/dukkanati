@@ -196,5 +196,7 @@ bool isRpcReplayOfOperationId(PostgrestException error, Object? expectedId) {
   if (error.code != '23505' || expectedId is! String || expectedId.isEmpty) {
     return false;
   }
-  return error.details?.trim() == 'Key (id)=($expectedId) already exists.';
+  final details = error.details;
+  return details is String &&
+      details.trim() == 'Key (id)=($expectedId) already exists.';
 }
