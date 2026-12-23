@@ -42,7 +42,8 @@ No production database or Supabase settings were accessed or modified. GitHub Ac
   No signing values were created or inspected here.
 - **Live Supabase read-only review:** RLS policies, storage policies, SECURITY DEFINER grants, exact RPC definitions and
   replay behavior, statement return shape/expiry, and auth settings need access to the actual project. Existing SQL
-  and audit notes are file-derived only; no SQL was executed.
+  and audit notes are file-derived only; no SQL was executed. Metadata-only queries are in
+  `docs/SQL_SECURITY_READ_ONLY_CHECKS.md`.
 - **Statement page:** `docs/statement/` is not confirmed deployed; the app still defaults to the legacy URL. Confirm
   the live RPC response and run an anonymous-browser isolation test before switching deployment.
 - **Device/UI:** physical Android installation, SQLite behavior on-device, Arabic PDF shaping, and end-to-end statement
